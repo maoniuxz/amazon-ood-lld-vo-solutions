@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：区间重叠 / 状态/枚举
 - **核心 Java 源码**：[`src/Hotel.java`](../src/Hotel.java)
 
-> **这题的灵魂：**可用性 = 房型匹配 ∧ 日期区间不重叠；Guest 是实体，总价由 calculatePriceCents 统一算
+> **这题的灵魂**：可用性 = 房型匹配 ∧ 日期区间不重叠；Guest 是实体，总价由 calculatePriceCents 统一算
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 取消政策和退款要不要建模？
 - 超售（overbooking）要不要支持？
 
-**默认假设（问不到就按这个走）：**按房型搜、按房间号订；只按房型筛选；取消只改状态不算退款；不支持超售。
+**默认假设（问不到就按这个走）**：按房型搜、按房间号订；只按房型筛选；取消只改状态不算退款；不支持超售。
 
 ## 核心 API
 
@@ -46,27 +46,27 @@ classDiagram
         DOUBLE
         SUITE
     }
-    cssClass RoomType write
+    cssClass "RoomType" write
     %% ReservationStatus：真写
     class ReservationStatus {
         <<enumeration>>
         CONFIRMED
         CANCELLED
     }
-    cssClass ReservationStatus write
+    cssClass "ReservationStatus" write
     %% Room：真写
     class Room {
         number
         type
         pricePerNight
     }
-    cssClass Room write
+    cssClass "Room" write
     %% Guest：真写
     class Guest {
         id
         name
     }
-    cssClass Guest write
+    cssClass "Guest" write
     %% Reservation：真写
     class Reservation {
         id
@@ -77,7 +77,7 @@ classDiagram
         overlaps(in, out)
         isActive()
     }
-    cssClass Reservation write
+    cssClass "Reservation" write
     %% HotelService：真写
     class HotelService {
         search(type, in, out)
@@ -85,19 +85,19 @@ classDiagram
         calculatePriceCents(room, in, out)
         cancel(id)
     }
-    cssClass HotelService write
+    cssClass "HotelService" write
     %% RateCalendar：只讲不写
     class RateCalendar {
         priceOf(roomType, date)
     }
-    cssClass RateCalendar talk
+    cssClass "RateCalendar" talk
     %% PaymentService：只讲不写
     class PaymentService {
         <<interface>>
         charge()
         refundByPolicy()
     }
-    cssClass PaymentService talk
+    cssClass "PaymentService" talk
     HotelService "1" *-- "1..*" Room : 组合，全部房间
     HotelService "1" *-- "0..*" Reservation : 组合，全部订单
     Reservation "1" --> "1" Room : 关联，订单指向一个房间号
@@ -280,7 +280,7 @@ public class Hotel {
 
 ### 1. 价格日历（每天价格不同）和总价计算
 
-**Talk track（30–60 秒，照着说）：**“Real hotel prices vary by date, so the room only carries a base price and a RateCalendar maps room type plus date to that night's price. Total price is the sum over each night in the half-open interval from check-in to check-out, which matches the overlap semantics. I would compute the total at booking time and store it on the reservation, so later price changes never rewrite what the guest already agreed to pay.”
+**Talk track（30–60 秒，照着说）**：“Real hotel prices vary by date, so the room only carries a base price and a RateCalendar maps room type plus date to that night's price. Total price is the sum over each night in the half-open interval from check-in to check-out, which matches the overlap semantics. I would compute the total at booking time and store it on the reservation, so later price changes never rewrite what the guest already agreed to pay.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -289,13 +289,13 @@ long priceOf(RoomType type, LocalDate date);
 long totalCents(RoomType type, LocalDate in, LocalDate out);
 ```
 
-- **核心不变量 / 并发 / 一致性：**总价按晚逐日求和（半开区间不含退房日）；下单时固化总价存订单；日历缺价时回退基准价不能算 0。
-- **扩展路径（被追问时先写哪几行）：**先写 totalCents：for (LocalDate d = in; d.isBefore(out); d = d.plusDays(1)) 累加 priceOf；book 时写入 Reservation.totalCents。
-- **与核心代码的接点：**接点：HotelService 构造注入 RateCalendar；book 落单前算总价，search 可附带展示总价。
+- **核心不变量 / 并发 / 一致性**：总价按晚逐日求和（半开区间不含退房日）；下单时固化总价存订单；日历缺价时回退基准价不能算 0。
+- **扩展路径（被追问时先写哪几行）**：先写 totalCents：for (LocalDate d = in; d.isBefore(out); d = d.plusDays(1)) 累加 priceOf；book 时写入 Reservation.totalCents。
+- **与核心代码的接点**：接点：HotelService 构造注入 RateCalendar；book 落单前算总价，search 可附带展示总价。
 
 ### 2. 取消政策与退款比例、no-show 处理
 
-**Talk track（30–60 秒，照着说）：**“Cancellation policy is a function of how far ahead the guest cancels: full refund before a cutoff, partial after, none for no-show. I would encode it as a policy object consulted by cancel, which computes the refund from the stored total and days remaining, then marks the reservation cancelled and releases the room. No-show is handled by a job after check-in date passes, charging the first night and freeing the remaining nights.”
+**Talk track（30–60 秒，照着说）**：“Cancellation policy is a function of how far ahead the guest cancels: full refund before a cutoff, partial after, none for no-show. I would encode it as a policy object consulted by cancel, which computes the refund from the stored total and days remaining, then marks the reservation cancelled and releases the room. No-show is handled by a job after check-in date passes, charging the first night and freeing the remaining nights.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -304,13 +304,13 @@ long refundCents(Reservation r, LocalDate today);
 void markNoShows(LocalDate today);
 ```
 
-- **核心不变量 / 并发 / 一致性：**退款比例由政策统一计算不散落 if；取消先算退款再改状态；no-show 释放后续夜晚不能整单占死。
-- **扩展路径（被追问时先写哪几行）：**先写 refundCents 三档：提前>=7天全退、>=2天退50%、否则0；cancel 里调它再置 CANCELLED。
-- **与核心代码的接点：**接点：HotelService.cancel 内接 PaymentService.refundByPolicy；Reservation 需存 totalCents 供退款计算。
+- **核心不变量 / 并发 / 一致性**：退款比例由政策统一计算不散落 if；取消先算退款再改状态；no-show 释放后续夜晚不能整单占死。
+- **扩展路径（被追问时先写哪几行）**：先写 refundCents 三档：提前>=7天全退、>=2天退50%、否则0；cancel 里调它再置 CANCELLED。
+- **与核心代码的接点**：接点：HotelService.cancel 内接 PaymentService.refundByPolicy；Reservation 需存 totalCents 供退款计算。
 
 ### 3. 超售策略与到店无房的补偿流程
 
-**Talk track（30–60 秒，照着说）：**“Hotels deliberately overbook because some guests cancel or no-show. I would model an overbook allowance per room type: booking is allowed while confirmed reservations are below rooms plus allowance. If a guest arrives and truly no room exists, the compensation flow walks them to a partner hotel at our cost plus a voucher. The key is that overbooking is a controlled policy with a cap, not accidental double-booking from a race.”
+**Talk track（30–60 秒，照着说）**：“Hotels deliberately overbook because some guests cancel or no-show. I would model an overbook allowance per room type: booking is allowed while confirmed reservations are below rooms plus allowance. If a guest arrives and truly no room exists, the compensation flow walks them to a partner hotel at our cost plus a voucher. The key is that overbooking is a controlled policy with a cap, not accidental double-booking from a race.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -319,13 +319,13 @@ boolean canBook(RoomType type, LocalDate in, LocalDate out);
 // confirmed < rooms + overbookAllowance 才放行
 ```
 
-- **核心不变量 / 并发 / 一致性：**超售有上限（allowance）且按房型计；超售与并发双订是两回事，后者仍靠原子 book 防；到店无房必须有补偿路径。
-- **扩展路径（被追问时先写哪几行）：**先写 canBook：统计该房型区间内 CONFIRMED 数，与房间数+allowance 比较；book 校验从 isFree 改为 canBook。
-- **与核心代码的接点：**接点：HotelService.book/search 的可用性判断替换为 canBook；具体分房推迟到入住时 assignRoom。
+- **核心不变量 / 并发 / 一致性**：超售有上限（allowance）且按房型计；超售与并发双订是两回事，后者仍靠原子 book 防；到店无房必须有补偿路径。
+- **扩展路径（被追问时先写哪几行）**：先写 canBook：统计该房型区间内 CONFIRMED 数，与房间数+allowance 比较；book 校验从 isFree 改为 canBook。
+- **与核心代码的接点**：接点：HotelService.book/search 的可用性判断替换为 canBook；具体分房推迟到入住时 assignRoom。
 
 ### 4. 分布式下用 DB 排斥约束防同房同区间双订
 
-**Talk track（30–60 秒，照着说）：**“Synchronized book only works in one process. In production the guarantee belongs in the database: an exclusion constraint that rejects two confirmed reservations for the same room with overlapping date ranges, for example a Postgres GiST exclusion constraint. The application still checks availability for a friendly error, but the constraint is the final arbiter under concurrency, and a constraint violation maps to the same room-unavailable response.”
+**Talk track（30–60 秒，照着说）**：“Synchronized book only works in one process. In production the guarantee belongs in the database: an exclusion constraint that rejects two confirmed reservations for the same room with overlapping date ranges, for example a Postgres GiST exclusion constraint. The application still checks availability for a friendly error, but the constraint is the final arbiter under concurrency, and a constraint violation maps to the same room-unavailable response.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -334,9 +334,9 @@ Reservation bookInDb(int roomNumber, String guest, LocalDate in, LocalDate out);
 // EXCLUDE USING gist (room WITH =, daterange WITH &&) WHERE status='CONFIRMED'
 ```
 
-- **核心不变量 / 并发 / 一致性：**同房同区间最多一笔 CONFIRMED 由 DB 约束兜底；应用层检查只是优化体验；约束冲突要转成业务错误而非 500。
-- **扩展路径（被追问时先写哪几行）：**先写建表约束语句，再写 book 捕获约束冲突异常转 IllegalStateException("room unavailable")。
-- **与核心代码的接点：**接点：替换 HotelService.book 的 synchronized 临界区实现，overlaps 半开区间语义与 daterange [) 对齐。
+- **核心不变量 / 并发 / 一致性**：同房同区间最多一笔 CONFIRMED 由 DB 约束兜底；应用层检查只是优化体验；约束冲突要转成业务错误而非 500。
+- **扩展路径（被追问时先写哪几行）**：先写建表约束语句，再写 book 捕获约束冲突异常转 IllegalStateException("room unavailable")。
+- **与核心代码的接点**：接点：替换 HotelService.book 的 synchronized 临界区实现，overlaps 半开区间语义与 daterange [) 对齐。
 
 ## Dry run
 

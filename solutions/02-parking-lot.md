@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：Strategy / 状态/枚举
 - **核心 Java 源码**：[`src/Parking.java`](../src/Parking.java)
 
-> **这题的灵魂：**车是实体（Vehicle），车位用 canFit(vehicle) 判断能不能停；计费抽成 Strategy 且按票据里的车算费
+> **这题的灵魂**：车是实体（Vehicle），车位用 canFit(vehicle) 判断能不能停；计费抽成 Strategy 且按票据里的车算费
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 多层停车场要不要建模 Level？
 - 出场要不要校验车牌/票据？
 
-**默认假设（问不到就按这个走）：**三档车型/车位，大位可停小车（best-fit 优先最小够用）；按小时向上取整；单层；凭车牌出场。
+**默认假设（问不到就按这个走）**：三档车型/车位，大位可停小车（best-fit 优先最小够用）；按小时向上取整；单层；凭车牌出场。
 
 ## 核心 API
 
@@ -45,13 +45,13 @@ classDiagram
         <<enumeration>>
         ordinal()
     }
-    cssClass VehicleType write
+    cssClass "VehicleType" write
     %% Vehicle：真写
     class Vehicle {
         plate
         type
     }
-    cssClass Vehicle write
+    cssClass "Vehicle" write
     %% ParkingSpot：真写
     class ParkingSpot {
         id
@@ -60,48 +60,48 @@ classDiagram
         canFit(v)
         isFree()
     }
-    cssClass ParkingSpot write
+    cssClass "ParkingSpot" write
     %% Ticket：真写
     class Ticket {
         vehicle
         spotId
         entryMillis
     }
-    cssClass Ticket write
+    cssClass "Ticket" write
     %% FeeStrategy：真写
     class FeeStrategy {
         <<interface>>
         feeCents(vehicle, minutes)
     }
-    cssClass FeeStrategy write
+    cssClass "FeeStrategy" write
     %% FlatHourlyFee：真写
     class FlatHourlyFee {
         feeCents()
     }
-    cssClass FlatHourlyFee write
+    cssClass "FlatHourlyFee" write
     %% ParkingLot：真写
     class ParkingLot {
         park(vehicle, now)
         leave(plate, now)
         findSpot(vehicle)
     }
-    cssClass ParkingLot write
+    cssClass "ParkingLot" write
     %% Level：只讲不写
     class Level {
         spots
         freeCount
     }
-    cssClass Level talk
+    cssClass "Level" talk
     %% TieredFee：只讲不写
     class TieredFee {
         feeCents()
     }
-    cssClass TieredFee talk
+    cssClass "TieredFee" talk
     %% DisplayBoard：只讲不写
     class DisplayBoard {
         showFreeCounts()
     }
-    cssClass DisplayBoard talk
+    cssClass "DisplayBoard" talk
     ParkingLot "1" *-- "1..*" ParkingSpot : 组合，持有全部车位
     ParkingLot "1" *-- "0..*" Ticket : 组合，持有在停票据
     ParkingLot "1" o-- "1" FeeStrategy : 聚合，leave 时委托计费
@@ -289,7 +289,7 @@ public class Parking {
 
 ### 1. 多层 Level 建模与每层余位显示
 
-**Talk track（30–60 秒，照着说）：**“For multiple floors I would insert a Level between ParkingLot and ParkingSpot. Each level owns its spots and maintains free counts per vehicle type, updated on park and leave. The display board then just reads those counters, so showing availability is O(1) per type instead of scanning every spot. Parking first picks a level with a fitting free spot, then reuses exactly the same spot selection inside the level.”
+**Talk track（30–60 秒，照着说）**：“For multiple floors I would insert a Level between ParkingLot and ParkingSpot. Each level owns its spots and maintains free counts per vehicle type, updated on park and leave. The display board then just reads those counters, so showing availability is O(1) per type instead of scanning every spot. Parking first picks a level with a fitting free spot, then reuses exactly the same spot selection inside the level.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -298,13 +298,13 @@ class Level { List<ParkingSpot> spots; EnumMap<VehicleType,Integer> freeCount; }
 int freeCount(VehicleType type);
 ```
 
-- **核心不变量 / 并发 / 一致性：**freeCount 必须与 spots 实际空位一致，增减只能发生在 park/leave 成功路径上；显示读计数、分配查实位，两者不混。
-- **扩展路径（被追问时先写哪几行）：**先写 Level 类 + 计数增减两行，再把 ParkingLot.spots 换成 List<Level>，park 改为两层循环。
-- **与核心代码的接点：**接点：ParkingLot.park/leave 内部下沉到 Level；对外 API（park/leave/addSpot）不变，addSpot 改为 addSpot(level, spot)。
+- **核心不变量 / 并发 / 一致性**：freeCount 必须与 spots 实际空位一致，增减只能发生在 park/leave 成功路径上；显示读计数、分配查实位，两者不混。
+- **扩展路径（被追问时先写哪几行）**：先写 Level 类 + 计数增减两行，再把 ParkingLot.spots 换成 List<Level>，park 改为两层循环。
+- **与核心代码的接点**：接点：ParkingLot.park/leave 内部下沉到 Level；对外 API（park/leave/addSpot）不变，addSpot 改为 addSpot(level, spot)。
 
 ### 2. 阶梯计费、每日封顶、月卡免费规则（都是新 Strategy）
 
-**Talk track（30–60 秒，照着说）：**“Tiered pricing, a daily cap, or free monthly passes are all just new FeeStrategy implementations. The strategy receives the vehicle type and parked minutes and returns cents; a tiered version charges the first hours at one rate and the rest at another, then applies Math.min with the daily cap. ParkingLot never changes, which is exactly why I extracted the strategy in the first place.”
+**Talk track（30–60 秒，照着说）**：“Tiered pricing, a daily cap, or free monthly passes are all just new FeeStrategy implementations. The strategy receives the vehicle type and parked minutes and returns cents; a tiered version charges the first hours at one rate and the rest at another, then applies Math.min with the daily cap. ParkingLot never changes, which is exactly why I extracted the strategy in the first place.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -314,13 +314,13 @@ class TieredFee implements FeeStrategy {
 }
 ```
 
-- **核心不变量 / 并发 / 一致性：**计费是纯函数（同输入同输出、无副作用）；金额用分（long）不用浮点；封顶在阶梯求和之后取 min。
-- **扩展路径（被追问时先写哪几行）：**先写 TieredFee.feeCents 三行：算小时数 → 前 2 小时一档、其余一档 → return Math.min(total, dailyCap)。
-- **与核心代码的接点：**接点：构造 ParkingLot 时注入 new TieredFee() 替换 FlatHourlyFee；leave 里委托调用不变。
+- **核心不变量 / 并发 / 一致性**：计费是纯函数（同输入同输出、无副作用）；金额用分（long）不用浮点；封顶在阶梯求和之后取 min。
+- **扩展路径（被追问时先写哪几行）**：先写 TieredFee.feeCents 三行：算小时数 → 前 2 小时一档、其余一档 → return Math.min(total, dailyCap)。
+- **与核心代码的接点**：接点：构造 ParkingLot 时注入 new TieredFee() 替换 FlatHourlyFee；leave 里委托调用不变。
 
 ### 3. 车位预订与超时释放
 
-**Talk track（30–60 秒，照着说）：**“Reservations add a third spot state: free, reserved, occupied. A reservation holds a spot until a deadline; if the car does not arrive, a lazy check or a periodic job returns it to free. The important detail is that park must treat a reserved spot as unavailable to everyone except the reserver, and the claim of the reservation and the actual parking must be atomic, otherwise two drivers can be promised the same spot.”
+**Talk track（30–60 秒，照着说）**：“Reservations add a third spot state: free, reserved, occupied. A reservation holds a spot until a deadline; if the car does not arrive, a lazy check or a periodic job returns it to free. The important detail is that park must treat a reserved spot as unavailable to everyone except the reserver, and the claim of the reservation and the actual parking must be atomic, otherwise two drivers can be promised the same spot.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -329,13 +329,13 @@ Ticket reserve(String plate, VehicleType type, long arriveByMillis);
 void releaseExpiredReservations(long nowMillis);
 ```
 
-- **核心不变量 / 并发 / 一致性：**预订占位与普通停车互斥；过期预订自动失效不等人来清；预订人到场 park 时消费掉自己的预订而非再抢一位。
-- **扩展路径（被追问时先写哪几行）：**先写：ParkingSpot 加 reservedBy/reservedUntil 两字段，park 扫描时跳过未过期预订（本人除外），再写 releaseExpired 遍历清过期。
-- **与核心代码的接点：**接点：ParkingLot 新增 reserve 方法复用找位逻辑；leave 不变；超时释放可惰性地在 park 入口先跑一遍。
+- **核心不变量 / 并发 / 一致性**：预订占位与普通停车互斥；过期预订自动失效不等人来清；预订人到场 park 时消费掉自己的预订而非再抢一位。
+- **扩展路径（被追问时先写哪几行）**：先写：ParkingSpot 加 reservedBy/reservedUntil 两字段，park 扫描时跳过未过期预订（本人除外），再写 releaseExpired 遍历清过期。
+- **与核心代码的接点**：接点：ParkingLot 新增 reserve 方法复用找位逻辑；leave 不变；超时释放可惰性地在 park 入口先跑一遍。
 
 ### 4. 入口并发抢位与车牌识别失败兜底
 
-**Talk track（30–60 秒，照着说）：**“At a busy entrance, two gates can call park at the same time, so the find-and-claim step stays synchronized, exactly like the locker claim; in production that becomes a conditional update on the spot row. For plate recognition failures, I would not block the gate: issue a ticket with a temporary id, let the car in, and reconcile at exit by ticket or by a manual plate entry, because availability at the gate matters more than perfect data.”
+**Talk track（30–60 秒，照着说）**：“At a busy entrance, two gates can call park at the same time, so the find-and-claim step stays synchronized, exactly like the locker claim; in production that becomes a conditional update on the spot row. For plate recognition failures, I would not block the gate: issue a ticket with a temporary id, let the car in, and reconcile at exit by ticket or by a manual plate entry, because availability at the gate matters more than perfect data.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -344,9 +344,9 @@ synchronized Ticket park(String plate, VehicleType type, long nowMillis);
 Ticket parkWithTempId(VehicleType type, long nowMillis);
 ```
 
-- **核心不变量 / 并发 / 一致性：**一位一车由原子 claim 保证；识别失败不丢车（临时票可出场结算）；临时票与车牌事后可合并对账。
-- **扩展路径（被追问时先写哪几行）：**先写 park 的 synchronized 找位+占用（本版已有），再加 parkWithTempId 生成 TMP- 前缀 plate 复用 park。
-- **与核心代码的接点：**接点：入口闸机调 park/parkWithTempId；leave 按 plate 或临时 id 都能结算，active 表 key 不变。
+- **核心不变量 / 并发 / 一致性**：一位一车由原子 claim 保证；识别失败不丢车（临时票可出场结算）；临时票与车牌事后可合并对账。
+- **扩展路径（被追问时先写哪几行）**：先写 park 的 synchronized 找位+占用（本版已有），再加 parkWithTempId 生成 TMP- 前缀 plate 复用 park。
+- **与核心代码的接点**：接点：入口闸机调 park/parkWithTempId；leave 按 plate 或临时 id 都能结算，active 表 key 不变。
 
 ## Dry run
 

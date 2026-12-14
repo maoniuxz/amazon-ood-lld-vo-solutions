@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：先查后扣
 - **核心 Java 源码**：[`src/CoffeeMaker.java`](../src/CoffeeMaker.java)
 
-> **这题的灵魂：**库存的「全成全败」：先 canMake 全量检查（missingIngredients 说清缺什么），再 deduct 统一扣减
+> **这题的灵魂**：库存的「全成全败」：先 canMake 全量检查（missingIngredients 说清缺什么），再 deduct 统一扣减
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 库存不足时整杯拒绝还是降级？
 - 要不要支付和排队？
 
-**默认假设（问不到就按这个走）：**固定菜单配方；库存不足整杯拒绝；支付只讲不写。
+**默认假设（问不到就按这个走）**：固定菜单配方；库存不足整杯拒绝；支付只讲不写。
 
 ## 核心 API
 
@@ -43,7 +43,7 @@ classDiagram
         ingredients
         priceCents
     }
-    cssClass Recipe write
+    cssClass "Recipe" write
     %% Inventory：真写
     class Inventory {
         stock
@@ -52,26 +52,26 @@ classDiagram
         deduct(recipe)
         refill()
     }
-    cssClass Inventory write
+    cssClass "Inventory" write
     %% CoffeeMakerService：真写
     class CoffeeMakerService {
         addRecipe()
         brew()
         refill()
     }
-    cssClass CoffeeMakerService write
+    cssClass "CoffeeMakerService" write
     %% PaymentModule：只讲不写
     class PaymentModule {
         <<interface>>
         charge(amount)
     }
-    cssClass PaymentModule talk
+    cssClass "PaymentModule" talk
     %% BatchStock：只讲不写
     class BatchStock {
         amount
         expiresAt
     }
-    cssClass BatchStock talk
+    cssClass "BatchStock" talk
     CoffeeMakerService "1" *-- "1..*" Recipe : 组合，菜单
     CoffeeMakerService "1" *-- "1" Inventory : 组合，库存
     Inventory "1" *-- "0..*" BatchStock : 组合，批次（只讲）
@@ -208,7 +208,7 @@ public class CoffeeMaker {
 
 ### 1. 自定义配方（用户调糖奶）= Recipe 运行时组装
 
-**Talk track（30–60 秒，照着说）：**“Customization means the recipe is assembled at order time: start from the base recipe, apply the customer's adjustments to sugar and milk, and brew from that copy. The critical detail is copying, never mutating the shared menu recipe, because the next customer would inherit the previous one's sugar level. Inventory deduction then runs against the customized ingredient map with the same check-then-deduct atomicity.”
+**Talk track（30–60 秒，照着说）**：“Customization means the recipe is assembled at order time: start from the base recipe, apply the customer's adjustments to sugar and milk, and brew from that copy. The critical detail is copying, never mutating the shared menu recipe, because the next customer would inherit the previous one's sugar level. Inventory deduction then runs against the customized ingredient map with the same check-then-deduct atomicity.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -217,13 +217,13 @@ Recipe customize(Recipe base, Map<String,Integer> adjustments);
 String brewCustom(String drinkName, Map<String,Integer> adjustments);
 ```
 
-- **核心不变量 / 并发 / 一致性：**自定义只改副本不改菜单共享 Recipe；调整后用量不能为负；扣减仍先全量检查再统一扣。
-- **扩展路径（被追问时先写哪几行）：**先写 customize：new HashMap<>(base.ingredients) 后 merge 调整量并 clamp>=0，返回 new Recipe；brewCustom 用它走原 brew 流程。
-- **与核心代码的接点：**接点：CoffeeMakerService.brew 抽出 brewRecipe(Recipe) 内核，brew 与 brewCustom 共用。
+- **核心不变量 / 并发 / 一致性**：自定义只改副本不改菜单共享 Recipe；调整后用量不能为负；扣减仍先全量检查再统一扣。
+- **扩展路径（被追问时先写哪几行）**：先写 customize：new HashMap<>(base.ingredients) 后 merge 调整量并 clamp>=0，返回 new Recipe；brewCustom 用它走原 brew 流程。
+- **与核心代码的接点**：接点：CoffeeMakerService.brew 抽出 brewRecipe(Recipe) 内核，brew 与 brewCustom 共用。
 
 ### 2. 库存低水位告警与自动订货
 
-**Talk track（30–60 秒，照着说）：**“After each brew, ingredients that cross a low-water threshold emit an alert, and below a reorder point the system can place a restock order automatically. I would trigger on crossing the threshold, not on every brew below it, to avoid alert spam, and make auto-ordering idempotent so repeated checks do not order twice. This is an observer on inventory changes; brewing logic itself does not change.”
+**Talk track（30–60 秒，照着说）**：“After each brew, ingredients that cross a low-water threshold emit an alert, and below a reorder point the system can place a restock order automatically. I would trigger on crossing the threshold, not on every brew below it, to avoid alert spam, and make auto-ordering idempotent so repeated checks do not order twice. This is an observer on inventory changes; brewing logic itself does not change.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -232,13 +232,13 @@ void onLowStock(String ingredient, int level);
 void maybeReorder(String ingredient);
 ```
 
-- **核心不变量 / 并发 / 一致性：**告警在跨过阈值时发一次不刷屏；自动订货幂等防重复下单；告警失败不影响出杯。
-- **扩展路径（被追问时先写哪几行）：**先写：brew 扣减后遍历 ingredients，level<=threshold 且之前高于阈值才 onLowStock；maybeReorder 用已下单标记防重。
-- **与核心代码的接点：**接点：CoffeeMakerService.brew 成功后检查 inventory.level；Inventory 保持纯库存职责。
+- **核心不变量 / 并发 / 一致性**：告警在跨过阈值时发一次不刷屏；自动订货幂等防重复下单；告警失败不影响出杯。
+- **扩展路径（被追问时先写哪几行）**：先写：brew 扣减后遍历 ingredients，level<=threshold 且之前高于阈值才 onLowStock；maybeReorder 用已下单标记防重。
+- **与核心代码的接点**：接点：CoffeeMakerService.brew 成功后检查 inventory.level；Inventory 保持纯库存职责。
 
 ### 3. 多杯排队与并行出杯的工位模型
 
-**Talk track（30–60 秒，照着说）：**“One machine brewing sequentially becomes a queue: orders wait, a worker takes the next, and with multiple brew heads, several workers pull from the same queue. The shared resource is inventory, so check-and-deduct must stay atomic across workers, which the synchronized brew already gives. Order status, queued, brewing, ready, is tracked per order so customers can be notified when theirs is done.”
+**Talk track（30–60 秒，照着说）**：“One machine brewing sequentially becomes a queue: orders wait, a worker takes the next, and with multiple brew heads, several workers pull from the same queue. The shared resource is inventory, so check-and-deduct must stay atomic across workers, which the synchronized brew already gives. Order status, queued, brewing, ready, is tracked per order so customers can be notified when theirs is done.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -248,13 +248,13 @@ OrderStatus orderStatus(String orderId);
 // 多工位：多个 worker 从同一 BlockingQueue 取单
 ```
 
-- **核心不变量 / 并发 / 一致性：**库存检查+扣减跨工位原子；订单状态单向推进不回退；队列满时明确拒绝而非无限积压。
-- **扩展路径（被追问时先写哪几行）：**先写 BlockingQueue<String> orderQueue + submitOrder 入队返回单号，worker 线程 take 后调 brew 并更新状态。
-- **与核心代码的接点：**接点：CoffeeMakerService.brew 保持 synchronized 内核；外层加队列与工位线程池。
+- **核心不变量 / 并发 / 一致性**：库存检查+扣减跨工位原子；订单状态单向推进不回退；队列满时明确拒绝而非无限积压。
+- **扩展路径（被追问时先写哪几行）**：先写 BlockingQueue<String> orderQueue + submitOrder 入队返回单号，worker 线程 take 后调 brew 并更新状态。
+- **与核心代码的接点**：接点：CoffeeMakerService.brew 保持 synchronized 内核；外层加队列与工位线程池。
 
 ### 4. 清洗/除垢维护模式作为机器状态
 
-**Talk track（30–60 秒，照着说）：**“Maintenance is a machine state, like the vending machine states: in cleaning mode, brewing is rejected, cleaning cycles run, and only after completion does the machine return to service. Modeling it as an explicit state prevents the classic bug of brewing during descaling because some flag was checked in one path but not another. Entry can be manual or triggered by brew count since last cleaning.”
+**Talk track（30–60 秒，照着说）**：“Maintenance is a machine state, like the vending machine states: in cleaning mode, brewing is rejected, cleaning cycles run, and only after completion does the machine return to service. Modeling it as an explicit state prevents the classic bug of brewing during descaling because some flag was checked in one path but not another. Entry can be manual or triggered by brew count since last cleaning.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -264,9 +264,9 @@ void startCleaning();
 void finishCleaning();
 ```
 
-- **核心不变量 / 并发 / 一致性：**CLEANING 态拒绝一切 brew；维护计数（杯数）达阈值强制提醒/锁定；状态转移只经明确入口。
-- **扩展路径（被追问时先写哪几行）：**先写 mode 字段，brew 开头 if (mode != READY) 抛错；startCleaning/finishCleaning 切状态，brew 成功后计数++。
-- **与核心代码的接点：**接点：CoffeeMakerService 加 mode 守卫在 brew 入口；与 Vending Machine 的 State 思路同构。
+- **核心不变量 / 并发 / 一致性**：CLEANING 态拒绝一切 brew；维护计数（杯数）达阈值强制提醒/锁定；状态转移只经明确入口。
+- **扩展路径（被追问时先写哪几行）**：先写 mode 字段，brew 开头 if (mode != READY) 抛错；startCleaning/finishCleaning 切状态，brew 成功后计数++。
+- **与核心代码的接点**：接点：CoffeeMakerService 加 mode 守卫在 brew 入口；与 Vending Machine 的 State 思路同构。
 
 ## Dry run
 

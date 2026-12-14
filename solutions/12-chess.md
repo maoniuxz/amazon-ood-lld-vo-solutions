@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：多态/模板 / 只写核心
 - **核心 Java 源码**：[`src/Chess.java`](../src/Chess.java)
 
-> **这题的灵魂：**分工：Piece 只管几何走法（含兵），Board 管路径阻挡，Game 用 isLegalMove 管完整合法性；将军/将死只讲
+> **这题的灵魂**：分工：Piece 只管几何走法（含兵），Board 管路径阻挡，Game 用 isLegalMove 管完整合法性；将军/将死只讲
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 人人对战还是人机？
 - 坐标怎么表示？
 
-**默认假设（问不到就按这个走）：**写六种棋子基本走法含兵首步两格（升变/吃过路兵只讲）；将军将死只讲不写；双人对战；二维数组坐标。
+**默认假设（问不到就按这个走）**：写六种棋子基本走法含兵首步两格（升变/吃过路兵只讲）；将军将死只讲不写；双人对战；二维数组坐标。
 
 ## 核心 API
 
@@ -45,44 +45,44 @@ classDiagram
         WHITE
         BLACK
     }
-    cssClass Color write
+    cssClass "Color" write
     %% Piece：真写
     class Piece {
         <<abstract>>
         color
         isValidMove(b, r1, c1, r2, c2)
     }
-    cssClass Piece write
+    cssClass "Piece" write
     %% Rook：真写
     class Rook {
         isValidMove()
     }
-    cssClass Rook write
+    cssClass "Rook" write
     %% Knight：真写
     class Knight {
         isValidMove()
     }
-    cssClass Knight write
+    cssClass "Knight" write
     %% Bishop：真写
     class Bishop {
         isValidMove()
     }
-    cssClass Bishop write
+    cssClass "Bishop" write
     %% Queen：真写
     class Queen {
         isValidMove()
     }
-    cssClass Queen write
+    cssClass "Queen" write
     %% King：真写
     class King {
         isValidMove()
     }
-    cssClass King write
+    cssClass "King" write
     %% Pawn：真写
     class Pawn {
         isValidMove()
     }
-    cssClass Pawn write
+    cssClass "Pawn" write
     %% Board：真写
     class Board {
         grid
@@ -90,7 +90,7 @@ classDiagram
         isInside(r, c)
         isEmpty(r, c)
     }
-    cssClass Board write
+    cssClass "Board" write
     %% ChessGame：真写
     class ChessGame {
         board
@@ -98,20 +98,20 @@ classDiagram
         isLegalMove()
         move()
     }
-    cssClass ChessGame write
+    cssClass "ChessGame" write
     %% Move：只讲不写
     class Move {
         from
         to
         captured
     }
-    cssClass Move talk
+    cssClass "Move" talk
     %% CheckDetector：只讲不写
     class CheckDetector {
         isInCheck(color)
         isMate(color)
     }
-    cssClass CheckDetector talk
+    cssClass "CheckDetector" talk
     Piece "1" <|-- "1" Rook : 继承，继承基类
     Piece "1" <|-- "1" Knight : 继承，继承基类
     Piece "1" <|-- "1" Bishop : 继承，继承基类
@@ -320,7 +320,7 @@ public class Chess {
 
 ### 1. 兵的升变、吃过路兵（基本走法已真写）为什么单独复杂
 
-**Talk track（30–60 秒，照着说）：**“The pawn is the only piece whose move and capture differ, whose direction depends on color, and which carries state: the initial double step, promotion on the last rank, and en passant which depends on the opponent's previous move. That last one means legality is not a function of the board alone; the game must remember the last move. The basic pawn move, including the initial double step, is in the core code; promotion and en passant are the parts I would describe rather than rush.”
+**Talk track（30–60 秒，照着说）**：“The pawn is the only piece whose move and capture differ, whose direction depends on color, and which carries state: the initial double step, promotion on the last rank, and en passant which depends on the opponent's previous move. That last one means legality is not a function of the board alone; the game must remember the last move. The basic pawn move, including the initial double step, is in the core code; promotion and en passant are the parts I would describe rather than rush.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -330,13 +330,13 @@ void promote(Pawn pawn, Piece chosen); // 升变骨架
 }
 ```
 
-- **核心不变量 / 并发 / 一致性：**兵直走不吃、斜走必吃；首步两格需中间格空；升变必选一子不能停留为兵；吃过路兵只在紧接着的一步有效。
-- **扩展路径（被追问时先写哪几行）：**基本走法已在核心代码；被追问先写升变：兵到末行时 move 里把 grid 格换成所选子；吃过路兵需 ChessGame 记 lastMove。
-- **与核心代码的接点：**接点：Pawn 已真写；升变与吃过路兵需 ChessGame.move 额外处理（换子/删被吃兵）。
+- **核心不变量 / 并发 / 一致性**：兵直走不吃、斜走必吃；首步两格需中间格空；升变必选一子不能停留为兵；吃过路兵只在紧接着的一步有效。
+- **扩展路径（被追问时先写哪几行）**：基本走法已在核心代码；被追问先写升变：兵到末行时 move 里把 grid 格换成所选子；吃过路兵需 ChessGame 记 lastMove。
+- **与核心代码的接点**：接点：Pawn 已真写；升变与吃过路兵需 ChessGame.move 额外处理（换子/删被吃兵）。
 
 ### 2. 将军判定：试走后看王是否被攻击，将死/逼和
 
-**Talk track（30–60 秒，照着说）：**“Check detection reuses what we already have: find the king, then ask whether any opposing piece has a valid move onto the king's square, using the same isValidMove and pathClear. Checkmate is check plus no legal move that escapes it, and stalemate is no legal move without check. Legal here must include the cannot-expose-your-king rule, so move generation and check detection are mutually dependent and must be designed together.”
+**Talk track（30–60 秒，照着说）**：“Check detection reuses what we already have: find the king, then ask whether any opposing piece has a valid move onto the king's square, using the same isValidMove and pathClear. Checkmate is check plus no legal move that escapes it, and stalemate is no legal move without check. Legal here must include the cannot-expose-your-king rule, so move generation and check detection are mutually dependent and must be designed together.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -346,13 +346,13 @@ boolean isMate(Board b, Color color);
 boolean hasAnyLegalMove(Board b, Color color);
 ```
 
-- **核心不变量 / 并发 / 一致性：**将军判定复用 isValidMove 不另写攻击逻辑；将死=被将军且无合法步；逼和=未被将军但无合法步，判和。
-- **扩展路径（被追问时先写哪几行）：**先写 isInCheck：定位王 → 遍历敌子 → 任一 isValidMove 到王格返回 true；isMate 再叠加 hasAnyLegalMove 取反。
-- **与核心代码的接点：**接点：ChessGame.move 落子后调 CheckDetector 判对方状态；Board 提供遍历棋子的入口。
+- **核心不变量 / 并发 / 一致性**：将军判定复用 isValidMove 不另写攻击逻辑；将死=被将军且无合法步；逼和=未被将军但无合法步，判和。
+- **扩展路径（被追问时先写哪几行）**：先写 isInCheck：定位王 → 遍历敌子 → 任一 isValidMove 到王格返回 true；isMate 再叠加 hasAnyLegalMove 取反。
+- **与核心代码的接点**：接点：ChessGame.move 落子后调 CheckDetector 判对方状态；Board 提供遍历棋子的入口。
 
 ### 3. 不能送王：isLegalMove 还差将军一层（试走回滚）
 
-**Talk track（30–60 秒，照着说）：**“Geometric legality is not full legality: a move that leaves your own king in check is illegal, for example moving a pinned piece. The standard implementation is simulate and rollback: apply the move on the board, test whether your king is attacked, and undo if so. That requires move application to be reversible, including restoring any captured piece, which is another reason to record moves as objects.”
+**Talk track（30–60 秒，照着说）**：“Geometric legality is not full legality: a move that leaves your own king in check is illegal, for example moving a pinned piece. The standard implementation is simulate and rollback: apply the move on the board, test whether your king is attacked, and undo if so. That requires move application to be reversible, including restoring any captured piece, which is another reason to record moves as objects.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -361,13 +361,13 @@ boolean hasAnyLegalMove(Board b, Color color);
 // 试走 -> isInCheck(自己) -> 回滚
 ```
 
-- **核心不变量 / 并发 / 一致性：**任何落子后己方王不能处于被将军状态；试走必须完全可逆（含被吃子恢复）；校验失败棋盘状态不变。
-- **扩展路径（被追问时先写哪几行）：**在现有 isLegalMove 末尾加试走：保存 target 子 → 移动 → isInCheck(turn) → 恢复两格 → 返回取反结果。
-- **与核心代码的接点：**接点：ChessGame.isLegalMove 几何校验通过后、返回前插入试走判将军；复用 CheckDetector.isInCheck。
+- **核心不变量 / 并发 / 一致性**：任何落子后己方王不能处于被将军状态；试走必须完全可逆（含被吃子恢复）；校验失败棋盘状态不变。
+- **扩展路径（被追问时先写哪几行）**：在现有 isLegalMove 末尾加试走：保存 target 子 → 移动 → isInCheck(turn) → 恢复两格 → 返回取反结果。
+- **与核心代码的接点**：接点：ChessGame.isLegalMove 几何校验通过后、返回前插入试走判将军；复用 CheckDetector.isInCheck。
 
 ### 4. 棋谱记录与悔棋（命令模式存 Move）
 
-**Talk track（30–60 秒，照着说）：**“Recording each move as an object, from, to, and the captured piece, gives undo, replay, and notation almost for free. Undo pops the last move, moves the piece back, and restores the captured piece and the turn. This is the Command pattern in miniature. The captured piece field is the detail people forget, and without it undo cannot restore the board exactly.”
+**Talk track（30–60 秒，照着说）**：“Recording each move as an object, from, to, and the captured piece, gives undo, replay, and notation almost for free. Undo pops the last move, moves the piece back, and restores the captured piece and the turn. This is the Command pattern in miniature. The captured piece field is the detail people forget, and without it undo cannot restore the board exactly.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -376,9 +376,9 @@ record Move(int r1, int c1, int r2, int c2, Piece captured) {}
 void undo();
 ```
 
-- **核心不变量 / 并发 / 一致性：**Move 必须记被吃子才能精确回滚；悔棋后轮次翻回；棋谱与棋盘状态始终一致（同进同退）。
-- **扩展路径（被追问时先写哪几行）：**先写 Move 记录类，ChessGame.move 成功后 history.add(new Move(...))；undo 弹栈恢复 grid 两格与 turn。
-- **与核心代码的接点：**接点：ChessGame 持有 Deque<Move> history；move 落子段记录，新增 undo 与之对称。
+- **核心不变量 / 并发 / 一致性**：Move 必须记被吃子才能精确回滚；悔棋后轮次翻回；棋谱与棋盘状态始终一致（同进同退）。
+- **扩展路径（被追问时先写哪几行）**：先写 Move 记录类，ChessGame.move 成功后 history.add(new Move(...))；undo 弹栈恢复 grid 两格与 turn。
+- **与核心代码的接点**：接点：ChessGame 持有 Deque<Move> history；move 落子段记录，新增 undo 与之对称。
 
 ## Dry run
 

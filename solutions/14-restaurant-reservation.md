@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：区间重叠 / best-fit
 - **核心 Java 源码**：[`src/Restaurant.java`](../src/Restaurant.java)
 
-> **这题的灵魂：**和 Hotel 同一套路：DiningTable.canSeat + best-fit 选最小够坐的桌 + 时段重叠判断
+> **这题的灵魂**：和 Hotel 同一套路：DiningTable.canSeat + best-fit 选最小够坐的桌 + 时段重叠判断
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 订满时要不要候补名单？
 - 要不要收订金防 no-show？
 
-**默认假设（问不到就按这个走）：**每单固定占 2 小时；不拼桌；无候补（只讲）；不收订金。
+**默认假设（问不到就按这个走）**：每单固定占 2 小时；不拼桌；无候补（只讲）；不收订金。
 
 ## 核心 API
 
@@ -42,7 +42,7 @@ classDiagram
         capacity
         canSeat(partySize)
     }
-    cssClass DiningTable write
+    cssClass "DiningTable" write
     %% TableReservation：真写
     class TableReservation {
         id
@@ -53,25 +53,25 @@ classDiagram
         overlaps(hour)
         isActive()
     }
-    cssClass TableReservation write
+    cssClass "TableReservation" write
     %% RestaurantService：真写
     class RestaurantService {
         reserve(guest, party, hour)
         findBestTable(party, hour)
         cancel(id)
     }
-    cssClass RestaurantService write
+    cssClass "RestaurantService" write
     %% Waitlist：只讲不写
     class Waitlist {
         enqueue()
         pollFitting(partySize)
     }
-    cssClass Waitlist talk
+    cssClass "Waitlist" talk
     %% DepositPolicy：只讲不写
     class DepositPolicy {
         required(partySize)
     }
-    cssClass DepositPolicy talk
+    cssClass "DepositPolicy" talk
     RestaurantService "1" *-- "1..*" DiningTable : 组合，全部桌子
     RestaurantService "1" *-- "0..*" TableReservation : 组合，全部预订
     TableReservation "1" --> "1" DiningTable : 关联，预订指向一张桌
@@ -226,7 +226,7 @@ public class Restaurant {
 
 ### 1. 候补名单：取消时按人数匹配队首自动递补
 
-**Talk track（30–60 秒，照着说）：**“When no table fits, the request joins a waitlist with party size and time slot instead of just failing. The key moment is cancellation: before the table returns to the pool, I scan the waitlist for the first party that fits that table and slot, book it for them, and notify. Scanning for first-fit rather than strict head-of-line avoids a party of eight blocking a freed two-top forever.”
+**Talk track（30–60 秒，照着说）**：“When no table fits, the request joins a waitlist with party size and time slot instead of just failing. The key moment is cancellation: before the table returns to the pool, I scan the waitlist for the first party that fits that table and slot, book it for them, and notify. Scanning for first-fit rather than strict head-of-line avoids a party of eight blocking a freed two-top forever.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -235,13 +235,13 @@ int joinWaitlist(String guest, int partySize, int startHour);
 void promoteFromWaitlist(DiningTable freed, int startHour);
 ```
 
-- **核心不变量 / 并发 / 一致性：**取消先递补候补再释放回池；递补必须同时满足容量与时段；被递补者有确认时限，超时转下一位。
-- **扩展路径（被追问时先写哪几行）：**先写 waitlist 列表存请求，cancel 末尾遍历找 partySize<=table.capacity 且时段匹配的第一位，调 reserve 落单并移除。
-- **与核心代码的接点：**接点：RestaurantService.reserve 无桌分支改为入队（或新增 joinWaitlist）；cancel 释放后接 promoteFromWaitlist。
+- **核心不变量 / 并发 / 一致性**：取消先递补候补再释放回池；递补必须同时满足容量与时段；被递补者有确认时限，超时转下一位。
+- **扩展路径（被追问时先写哪几行）**：先写 waitlist 列表存请求，cancel 末尾遍历找 partySize<=table.capacity 且时段匹配的第一位，调 reserve 落单并移除。
+- **与核心代码的接点**：接点：RestaurantService.reserve 无桌分支改为入队（或新增 joinWaitlist）；cancel 释放后接 promoteFromWaitlist。
 
 ### 2. 拼桌/拆桌的组合选择
 
-**Talk track（30–60 秒，照着说）：**“Combining tables turns best-fit into a subset-sum flavored search: choose a set of free tables whose total capacity covers the party with minimal waste, ideally physically adjacent. With restaurant-scale table counts, a greedy pass over sorted free tables is usually enough, and I would say so rather than over-engineer. Splitting is the reverse: a large table can serve two small parties only if the restaurant allows shared seating, which is a policy flag.”
+**Talk track（30–60 秒，照着说）**：“Combining tables turns best-fit into a subset-sum flavored search: choose a set of free tables whose total capacity covers the party with minimal waste, ideally physically adjacent. With restaurant-scale table counts, a greedy pass over sorted free tables is usually enough, and I would say so rather than over-engineer. Splitting is the reverse: a large table can serve two small parties only if the restaurant allows shared seating, which is a policy flag.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -250,13 +250,13 @@ List<DiningTable> combineTables(int partySize, int startHour);
 // 贪心：空桌按容量排序，逐个加入直到总容量够
 ```
 
-- **核心不变量 / 并发 / 一致性：**拼桌总容量>=人数且浪费最小化；被拼的每张桌时段都空闲；拼桌预订取消要整组释放不能漏桌。
-- **扩展路径（被追问时先写哪几行）：**先写 combineTables：筛时段空闲桌按 capacity 排序，累加直到够人数返回组合；reserve 落单时对组合逐桌建预订并共享 groupId。
-- **与核心代码的接点：**接点：RestaurantService.reserve 找单桌失败后走 combineTables；TableReservation 加 groupId 关联同组预订。
+- **核心不变量 / 并发 / 一致性**：拼桌总容量>=人数且浪费最小化；被拼的每张桌时段都空闲；拼桌预订取消要整组释放不能漏桌。
+- **扩展路径（被追问时先写哪几行）**：先写 combineTables：筛时段空闲桌按 capacity 排序，累加直到够人数返回组合；reserve 落单时对组合逐桌建预订并共享 groupId。
+- **与核心代码的接点**：接点：RestaurantService.reserve 找单桌失败后走 combineTables；TableReservation 加 groupId 关联同组预订。
 
 ### 3. no-show 订金与超时释放（订后 15 分钟未到店）
 
-**Talk track（30–60 秒，照着说）：**“No-shows waste peak tables, so large parties or peak slots require a deposit, and every reservation has a grace period, say fifteen minutes after the slot start. If the party has not checked in, the reservation auto-cancels, the table returns to the pool or the waitlist, and the deposit is kept or partially refunded by policy. The check-in action is what separates a real arrival from a ghost booking.”
+**Talk track（30–60 秒，照着说）**：“No-shows waste peak tables, so large parties or peak slots require a deposit, and every reservation has a grace period, say fifteen minutes after the slot start. If the party has not checked in, the reservation auto-cancels, the table returns to the pool or the waitlist, and the deposit is kept or partially refunded by policy. The check-in action is what separates a real arrival from a ghost booking.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -266,13 +266,13 @@ void checkIn(String reservationId);
 int releaseNoShows(int currentHour, int graceMinutes);
 ```
 
-- **核心不变量 / 并发 / 一致性：**超时未到店自动释放不等人处理；订金规则按人数/时段统一计算；释放后优先递补候补名单。
-- **扩展路径（被追问时先写哪几行）：**先写：TableReservation 加 checkedIn 标记，releaseNoShows 扫 startHour 已过宽限且未 checkIn 的置 cancelled 并触发递补。
-- **与核心代码的接点：**接点：RestaurantService 新增 checkIn/releaseNoShows；reserve 时按 DepositPolicy 收订金。
+- **核心不变量 / 并发 / 一致性**：超时未到店自动释放不等人处理；订金规则按人数/时段统一计算；释放后优先递补候补名单。
+- **扩展路径（被追问时先写哪几行）**：先写：TableReservation 加 checkedIn 标记，releaseNoShows 扫 startHour 已过宽限且未 checkIn 的置 cancelled 并触发递补。
+- **与核心代码的接点**：接点：RestaurantService 新增 checkIn/releaseNoShows；reserve 时按 DepositPolicy 收订金。
 
 ### 4. 与 Hotel 的区间模型复用：可抽公共 Interval 工具
 
-**Talk track（30–60 秒，照着说）：**“Restaurant and hotel reservations share the same skeleton: a resource, a half-open time interval, and an overlap check. I would extract an Interval value object with an overlaps method and reuse it in both, with hours here and dates there, or unify on instants. Naming that reuse in the interview signals you see structure across problems, but I would not refactor live unless asked; I would point at the seam.”
+**Talk track（30–60 秒，照着说）**：“Restaurant and hotel reservations share the same skeleton: a resource, a half-open time interval, and an overlap check. I would extract an Interval value object with an overlaps method and reuse it in both, with hours here and dates there, or unify on instants. Naming that reuse in the interview signals you see structure across problems, but I would not refactor live unless asked; I would point at the seam.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -282,9 +282,9 @@ record Interval(long start, long end) {
 }
 ```
 
-- **核心不变量 / 并发 / 一致性：**区间统一半开 [start,end) 语义；overlaps 公式只有一份实现；资源+区间+best-fit 骨架两题共用。
-- **扩展路径（被追问时先写哪几行）：**先写 Interval 记录类与 overlaps，TableReservation.overlaps 改为委托 new Interval(startHour, startHour+2).overlaps(...)。
-- **与核心代码的接点：**接点：TableReservation 与 Hotel 的 Reservation 都可委托 Interval；RestaurantService.isFree 调用点不变。
+- **核心不变量 / 并发 / 一致性**：区间统一半开 [start,end) 语义；overlaps 公式只有一份实现；资源+区间+best-fit 骨架两题共用。
+- **扩展路径（被追问时先写哪几行）**：先写 Interval 记录类与 overlaps，TableReservation.overlaps 改为委托 new Interval(startHour, startHour+2).overlaps(...)。
+- **与核心代码的接点**：接点：TableReservation 与 Hotel 的 Reservation 都可委托 Interval；RestaurantService.isFree 调用点不变。
 
 ## Dry run
 

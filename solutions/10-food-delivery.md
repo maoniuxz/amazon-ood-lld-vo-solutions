@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：状态机
 - **核心 Java 源码**：[`src/FoodDelivery.java`](../src/FoodDelivery.java)
 
-> **这题的灵魂：**订单状态机只许沿合法路径走（canTransitionTo 守卫）；Order 绑定 Restaurant，派单选离餐厅最近的空闲骑手
+> **这题的灵魂**：订单状态机只许沿合法路径走（canTransitionTo 守卫）；Order 绑定 Restaurant，派单选离餐厅最近的空闲骑手
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 派单规则：最近、评分还是顺路拼单？
 - 支付在哪一步？
 
-**默认假设（问不到就按这个走）：**只写平台侧核心：订单+骑手；状态六态；派单按曼哈顿距离最近；支付只讲不写。
+**默认假设（问不到就按这个走）**：只写平台侧核心：订单+骑手；状态六态；派单按曼哈顿距离最近；支付只讲不写。
 
 ## 核心 API
 
@@ -45,14 +45,14 @@ classDiagram
         PLACED
         CANCELLED
     }
-    cssClass OrderStatus write
+    cssClass "OrderStatus" write
     %% Restaurant：真写
     class Restaurant {
         id
         x
         y
     }
-    cssClass Restaurant write
+    cssClass "Restaurant" write
     %% Order：真写
     class Order {
         id
@@ -61,7 +61,7 @@ classDiagram
         status
         canTransitionTo(next)
     }
-    cssClass Order write
+    cssClass "Order" write
     %% Driver：真写
     class Driver {
         id
@@ -70,27 +70,27 @@ classDiagram
         available
         distanceTo(restaurant)
     }
-    cssClass Driver write
+    cssClass "Driver" write
     %% DeliveryService：真写
     class DeliveryService {
         placeOrder(cust, restaurant, total)
         advance(id, next)
         assignDriver(id)
     }
-    cssClass DeliveryService write
+    cssClass "DeliveryService" write
     %% PaymentService：只讲不写
     class PaymentService {
         <<interface>>
         pay()
         refund()
     }
-    cssClass PaymentService talk
+    cssClass "PaymentService" talk
     %% DispatchQueue：只讲不写
     class DispatchQueue {
         enqueue()
         poll()
     }
-    cssClass DispatchQueue talk
+    cssClass "DispatchQueue" talk
     DeliveryService "1" *-- "0..*" Order : 组合，全部订单
     DeliveryService "1" *-- "0..*" Driver : 组合，骑手池
     Order "1" --> "1" OrderStatus : 关联，订单当前状态
@@ -269,7 +269,7 @@ public class FoodDelivery {
 
 ### 1. 餐厅接单/拒单与超时自动取消
 
-**Talk track（30–60 秒，照着说）：**“After placing an order, the restaurant must accept it within a time window. I would add an accept deadline on the order: the restaurant calls accept or reject, and a periodic job cancels orders still unaccepted past the deadline, refunding the customer and freeing any reserved driver. Reject and timeout converge on the same cancelled path, so compensation logic lives in one place instead of three.”
+**Talk track（30–60 秒，照着说）**：“After placing an order, the restaurant must accept it within a time window. I would add an accept deadline on the order: the restaurant calls accept or reject, and a periodic job cancels orders still unaccepted past the deadline, refunding the customer and freeing any reserved driver. Reject and timeout converge on the same cancelled path, so compensation logic lives in one place instead of three.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -279,13 +279,13 @@ void restaurantReject(String orderId);
 int cancelUnaccepted(long nowMillis);
 ```
 
-- **核心不变量 / 并发 / 一致性：**未接单订单不能派骑手；超时/拒单都走同一取消+退款路径；取消后骑手预留必须释放。
-- **扩展路径（被追问时先写哪几行）：**先写：Order 加 acceptDeadline，advance 守卫加 PLACED→CONFIRMED 只允许餐厅触发；cancelUnaccepted 扫 PLACED 且过期订单转 CANCELLED。
-- **与核心代码的接点：**接点：DeliveryService.advance 的状态守卫表加接单转移；placeOrder 时记 acceptDeadline。
+- **核心不变量 / 并发 / 一致性**：未接单订单不能派骑手；超时/拒单都走同一取消+退款路径；取消后骑手预留必须释放。
+- **扩展路径（被追问时先写哪几行）**：先写：Order 加 acceptDeadline，advance 守卫加 PLACED→CONFIRMED 只允许餐厅触发；cancelUnaccepted 扫 PLACED 且过期订单转 CANCELLED。
+- **与核心代码的接点**：接点：DeliveryService.advance 的状态守卫表加接单转移；placeOrder 时记 acceptDeadline。
 
 ### 2. 拼单（一骑手多单）和批量派单的匹配算法
 
-**Talk track（30–60 秒，照着说）：**“One-order-one-driver is the simple version. Batching lets a driver carry several orders along a route, which turns dispatch into a matching problem: score every driver-order pair by detour and deadline risk, then assign greedily or with Hungarian matching for optimality. I would start greedy because it is explainable and fast, and only reach for optimal matching when order density makes greedy visibly wasteful.”
+**Talk track（30–60 秒，照着说）**：“One-order-one-driver is the simple version. Batching lets a driver carry several orders along a route, which turns dispatch into a matching problem: score every driver-order pair by detour and deadline risk, then assign greedily or with Hungarian matching for optimality. I would start greedy because it is explainable and fast, and only reach for optimal matching when order density makes greedy visibly wasteful.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -294,13 +294,13 @@ Map<String,String> batchAssign(List<Order> pending, List<Driver> idle);
 int score(Driver d, Order o); // 越小越好：绕路+超时风险
 ```
 
-- **核心不变量 / 并发 / 一致性：**一个骑手拼单有上限（餐箱/时效）；已承诺的 ETA 不能被新拼单破坏；批量分配要原子，防两批抢同一骑手。
-- **扩展路径（被追问时先写哪几行）：**先写 score = 距离 + 超时惩罚，batchAssign 对 pending 逐单选 score 最小的空闲骑手（贪心版）。
-- **与核心代码的接点：**接点：替换 DeliveryService.assignDriver 的最近骑手逻辑；Order/Driver 字段不变，Driver.available 改为容量计数。
+- **核心不变量 / 并发 / 一致性**：一个骑手拼单有上限（餐箱/时效）；已承诺的 ETA 不能被新拼单破坏；批量分配要原子，防两批抢同一骑手。
+- **扩展路径（被追问时先写哪几行）**：先写 score = 距离 + 超时惩罚，batchAssign 对 pending 逐单选 score 最小的空闲骑手（贪心版）。
+- **与核心代码的接点**：接点：替换 DeliveryService.assignDriver 的最近骑手逻辑；Order/Driver 字段不变，Driver.available 改为容量计数。
 
 ### 3. 实时位置推送与 ETA 计算
 
-**Talk track（30–60 秒，照着说）：**“Live tracking is a read path, not part of the order state machine. Drivers publish location updates to a location service, customers subscribe to their order's driver, and ETA is recomputed from remaining distance and average speed, or a maps API in production. I would throttle updates, every few seconds or fifty meters, because raw GPS streams are expensive and jittery, and I would never let tracking failures block order progress.”
+**Talk track（30–60 秒，照着说）**：“Live tracking is a read path, not part of the order state machine. Drivers publish location updates to a location service, customers subscribe to their order's driver, and ETA is recomputed from remaining distance and average speed, or a maps API in production. I would throttle updates, every few seconds or fifty meters, because raw GPS streams are expensive and jittery, and I would never let tracking failures block order progress.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -309,13 +309,13 @@ void updateLocation(String driverId, double lat, double lng);
 long etaMinutes(String orderId);
 ```
 
-- **核心不变量 / 并发 / 一致性：**位置推送是旁路，失败不影响订单状态；ETA 随位置更新单调收敛不乱跳；只有订单相关方能看骑手位置（隐私）。
-- **扩展路径（被追问时先写哪几行）：**先写 Map<String, Location> driverLocations + updateLocation 存最新点，etaMinutes 用曼哈顿距离/速度估算。
-- **与核心代码的接点：**接点：DeliveryService 旁挂 LocationService；assignDriver 后客户凭 orderId 查 driverId 再订阅位置。
+- **核心不变量 / 并发 / 一致性**：位置推送是旁路，失败不影响订单状态；ETA 随位置更新单调收敛不乱跳；只有订单相关方能看骑手位置（隐私）。
+- **扩展路径（被追问时先写哪几行）**：先写 Map<String, Location> driverLocations + updateLocation 存最新点，etaMinutes 用曼哈顿距离/速度估算。
+- **与核心代码的接点**：接点：DeliveryService 旁挂 LocationService；assignDriver 后客户凭 orderId 查 driverId 再订阅位置。
 
 ### 4. 支付、退款与订单取消的补偿
 
-**Talk track（30–60 秒，照着说）：**“Money and order state must move together. Payment is captured at placement; if the order cancels before pickup, refund in full; after pickup, cancellation is usually not allowed or only partially refunded because food and driver time are spent. The refund call must be idempotent with the order id as the key, since payment callbacks retry. I would state the rule by state, which is why the state machine and payment policy are designed together.”
+**Talk track（30–60 秒，照着说）**：“Money and order state must move together. Payment is captured at placement; if the order cancels before pickup, refund in full; after pickup, cancellation is usually not allowed or only partially refunded because food and driver time are spent. The refund call must be idempotent with the order id as the key, since payment callbacks retry. I would state the rule by state, which is why the state machine and payment policy are designed together.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -324,9 +324,9 @@ void pay(String orderId, long totalCents);
 void refund(String orderId, long amountCents); // 幂等键=orderId
 ```
 
-- **核心不变量 / 并发 / 一致性：**取消退款比例由订单状态决定；退款幂等（orderId 做幂等键）；先改状态再退款或同事务，防重复退。
-- **扩展路径（被追问时先写哪几行）：**先写 cancelOrder：按 status 算 refundAmount（PLACED/CONFIRMED 全退，PICKED_UP 不退），advance 到 CANCELLED 后调 refund。
-- **与核心代码的接点：**接点：DeliveryService.placeOrder 后调 PaymentService.pay；advance 到 CANCELLED 的分支接 refund。
+- **核心不变量 / 并发 / 一致性**：取消退款比例由订单状态决定；退款幂等（orderId 做幂等键）；先改状态再退款或同事务，防重复退。
+- **扩展路径（被追问时先写哪几行）**：先写 cancelOrder：按 status 算 refundAmount（PLACED/CONFIRMED 全退，PICKED_UP 不退），advance 到 CANCELLED 后调 refund。
+- **与核心代码的接点**：接点：DeliveryService.placeOrder 后调 PaymentService.pay；advance 到 CANCELLED 的分支接 refund。
 
 ## Dry run
 

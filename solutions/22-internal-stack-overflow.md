@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：规则建模
 - **核心 Java 源码**：[`src/StackOverflowQa.java`](../src/StackOverflowQa.java)
 
-> **这题的灵魂：**声望是投票/采纳的副作用：规则集中在 Service 层常量里，hasVoted/canAccept 守住防重与采纳
+> **这题的灵魂**：声望是投票/采纳的副作用：规则集中在 Service 层常量里，hasVoted/canAccept 守住防重与采纳
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 一题能采纳几个答案？谁能采纳？
 - 要不要评论、标签、搜索？
 
-**默认假设（问不到就按这个走）：**只写赞（+10）和采纳（+15）；一人一票不可改；一题采纳一个、由提问者操作（本版未校验操作者，口头说明）；评论搜索只讲不写。
+**默认假设（问不到就按这个走）**：只写赞（+10）和采纳（+15）；一人一票不可改；一题采纳一个、由提问者操作（本版未校验操作者，口头说明）；评论搜索只讲不写。
 
 ## 核心 API
 
@@ -45,12 +45,12 @@ classDiagram
         name
         reputation
     }
-    cssClass QaUser write
+    cssClass "QaUser" write
     %% Tag：真写
     class Tag {
         name
     }
-    cssClass Tag write
+    cssClass "Tag" write
     %% Question：真写
     class Question {
         id
@@ -60,7 +60,7 @@ classDiagram
         acceptedAnswerId
         addTag(tag)
     }
-    cssClass Question write
+    cssClass "Question" write
     %% Answer：真写
     class Answer {
         id
@@ -68,7 +68,7 @@ classDiagram
         questionId
         score
     }
-    cssClass Answer write
+    cssClass "Answer" write
     %% QaService：真写
     class QaService {
         questions
@@ -78,25 +78,25 @@ classDiagram
         upvoteAnswer()
         accept()
     }
-    cssClass QaService write
+    cssClass "QaService" write
     %% Comment：只讲不写
     class Comment {
         author
         targetId
         text
     }
-    cssClass Comment talk
+    cssClass "Comment" talk
     %% TagIndex：只讲不写
     class TagIndex {
         addTag()
         byTag(tag)
     }
-    cssClass TagIndex talk
+    cssClass "TagIndex" talk
     %% VoteFraudDetector：只讲不写
     class VoteFraudDetector {
         flagSuspicious(voterId)
     }
-    cssClass VoteFraudDetector talk
+    cssClass "VoteFraudDetector" talk
     QaService "1" *-- "0..*" Question : 组合，问题表
     QaService "1" *-- "0..*" Answer : 组合，回答表
     Answer "1" --> "1" Question : 关联，回答指向所属问题
@@ -278,7 +278,7 @@ public class StackOverflowQa {
 
 ### 1. 踩票与声望下限保护（新人声望不负）
 
-**Talk track（30–60 秒，照着说）：**“Downvotes mirror upvotes with smaller reputation effects, typically minus two to the author and minus one to the voter to discourage frivolous downvoting. The guardrail is a floor: reputation never drops below a minimum, so new users are not driven negative by early mistakes. Vote state also becomes richer, a voter can switch from up to down, so the vote record must store the current direction, not just existence.”
+**Talk track（30–60 秒，照着说）**：“Downvotes mirror upvotes with smaller reputation effects, typically minus two to the author and minus one to the voter to discourage frivolous downvoting. The guardrail is a floor: reputation never drops below a minimum, so new users are not driven negative by early mistakes. Vote state also becomes richer, a voter can switch from up to down, so the vote record must store the current direction, not just existence.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -287,13 +287,13 @@ void downvoteAnswer(String voterId, String answerId);
 // 声望下限：reputation = Math.max(1, reputation - 2)
 ```
 
-- **核心不变量 / 并发 / 一致性：**声望有下限不为负；改票要先撤销旧票影响再加新票；防重 key 记录票型而非仅存在。
-- **扩展路径（被追问时先写哪几行）：**先写：voteKeys 升级 Map<String, Integer> voteByKey 存 +1/-1，downvote 时按旧票型调整 score 与 reputation 并 clamp 下限。
-- **与核心代码的接点：**接点：QaService.upvoteAnswer 旁新增 downvoteAnswer 共用 voteByKey；accept 声望逻辑不变。
+- **核心不变量 / 并发 / 一致性**：声望有下限不为负；改票要先撤销旧票影响再加新票；防重 key 记录票型而非仅存在。
+- **扩展路径（被追问时先写哪几行）**：先写：voteKeys 升级 Map<String, Integer> voteByKey 存 +1/-1，downvote 时按旧票型调整 score 与 reputation 并 clamp 下限。
+- **与核心代码的接点**：接点：QaService.upvoteAnswer 旁新增 downvoteAnswer 共用 voteByKey；accept 声望逻辑不变。
 
 ### 2. 编辑、评论、标签与全文搜索
 
-**Talk track（30–60 秒，照着说）：**“Comments attach to questions or answers, tags index questions for browsing, and full-text search indexes title and body. I would keep comments as their own entity with a target id, tags as an inverted index from tag to question ids maintained on ask and edit, and search as an external index updated asynchronously. None of these change the core ask-answer-vote-accept invariants; they are read and organization layers around it.”
+**Talk track（30–60 秒，照着说）**：“Comments attach to questions or answers, tags index questions for browsing, and full-text search indexes title and body. I would keep comments as their own entity with a target id, tags as an inverted index from tag to question ids maintained on ask and edit, and search as an external index updated asynchronously. None of these change the core ask-answer-vote-accept invariants; they are read and organization layers around it.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -303,13 +303,13 @@ List<Question> byTag(String tag);
 List<Question> search(String keyword);
 ```
 
-- **核心不变量 / 并发 / 一致性：**评论挂载目标必须存在；标签索引与问题标签同步更新；搜索索引最终一致不阻塞提问。
-- **扩展路径（被追问时先写哪几行）：**先写 Comment 类 + addComment 校验 target 存在；TagIndex 用 Map<String, Set<String>>，ask 时登记标签。
-- **与核心代码的接点：**接点：QaService.ask 时同步 TagIndex；新增 addComment/byTag/search 委托 CommentStore/TagIndex。
+- **核心不变量 / 并发 / 一致性**：评论挂载目标必须存在；标签索引与问题标签同步更新；搜索索引最终一致不阻塞提问。
+- **扩展路径（被追问时先写哪几行）**：先写 Comment 类 + addComment 校验 target 存在；TagIndex 用 Map<String, Set<String>>，ask 时登记标签。
+- **与核心代码的接点**：接点：QaService.ask 时同步 TagIndex；新增 addComment/byTag/search 委托 CommentStore/TagIndex。
 
 ### 3. 声望等级与权限（多少声望能编辑他人帖）
 
-**Talk track（30–60 秒，照着说）：**“Privileges unlock by reputation thresholds: commenting, voting down, editing others' posts, closing questions. I would centralize this as a permission check, can(user, action), driven by a threshold table, called at every mutating entry point. Keeping thresholds in one table means policy changes are one edit, and the check location, service layer before mutation, is consistent instead of scattered through entities.”
+**Talk track（30–60 秒，照着说）**：“Privileges unlock by reputation thresholds: commenting, voting down, editing others' posts, closing questions. I would centralize this as a permission check, can(user, action), driven by a threshold table, called at every mutating entry point. Keeping thresholds in one table means policy changes are one edit, and the check location, service layer before mutation, is consistent instead of scattered through entities.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -318,13 +318,13 @@ boolean can(QaUser user, String action);
 // 阈值表：comment>=50, downvote>=125, editOthers>=2000（示意）
 ```
 
-- **核心不变量 / 并发 / 一致性：**所有写入口先过权限校验；阈值集中一表；本人操作自己内容不受声望门槛限制（或明确例外）。
-- **扩展路径（被追问时先写哪几行）：**先写 can 方法查阈值 Map，upvoteAnswer/downvote/edit 入口加 if (!can(...)) 抛错。
-- **与核心代码的接点：**接点：QaService 各写方法入口加 can 校验；QaUser.reputation 为判定输入。
+- **核心不变量 / 并发 / 一致性**：所有写入口先过权限校验；阈值集中一表；本人操作自己内容不受声望门槛限制（或明确例外）。
+- **扩展路径（被追问时先写哪几行）**：先写 can 方法查阈值 Map，upvoteAnswer/downvote/edit 入口加 if (!can(...)) 抛错。
+- **与核心代码的接点**：接点：QaService 各写方法入口加 can 校验；QaUser.reputation 为判定输入。
 
 ### 4. 防刷票：自赞检测、投票异常风控
 
-**Talk track（30–60 秒，照着说）：**“Vote fraud detection looks for patterns: voting for your own posts, sock-puppet accounts voting in rings, and bursts of votes in short windows. The synchronous guard is simple, reject self-votes at cast time. The rest is asynchronous analysis over the vote log, flagging suspicious clusters for review and reversal. I would separate the two: hard rules inline, statistical detection offline, so normal voting never pays the analysis cost.”
+**Talk track（30–60 秒，照着说）**：“Vote fraud detection looks for patterns: voting for your own posts, sock-puppet accounts voting in rings, and bursts of votes in short windows. The synchronous guard is simple, reject self-votes at cast time. The rest is asynchronous analysis over the vote log, flagging suspicious clusters for review and reversal. I would separate the two: hard rules inline, statistical detection offline, so normal voting never pays the analysis cost.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -333,9 +333,9 @@ void checkVote(String voterId, String targetId);
 // 同步：自赞拒绝；异步：投票环/突发检测后冲正
 ```
 
-- **核心不变量 / 并发 / 一致性：**自赞同步拒绝；风控冲正要能回滚声望与分数；正常投票路径不被离线分析阻塞。
-- **扩展路径（被追问时先写哪几行）：**先写 upvoteAnswer 开头加自赞校验（voterId.equals(a.author.id) 抛错）；VoteFraudDetector 异步扫 voteKeys 找环。
-- **与核心代码的接点：**接点：QaService.upvoteAnswer 入口接 checkVote；投票日志供 VoteFraudDetector 离线分析。
+- **核心不变量 / 并发 / 一致性**：自赞同步拒绝；风控冲正要能回滚声望与分数；正常投票路径不被离线分析阻塞。
+- **扩展路径（被追问时先写哪几行）**：先写 upvoteAnswer 开头加自赞校验（voterId.equals(a.author.id) 抛错）；VoteFraudDetector 异步扫 voteKeys 找环。
+- **与核心代码的接点**：接点：QaService.upvoteAnswer 入口接 checkVote；投票日志供 VoteFraudDetector 离线分析。
 
 ## Dry run
 

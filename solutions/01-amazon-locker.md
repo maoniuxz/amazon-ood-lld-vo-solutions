@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：状态/枚举 / 原子 claim
 - **核心 Java 源码**：[`src/Locker.java`](../src/Locker.java)
 
-> **这题的灵魂：**包裹是实体（Package），柜子用 canFit(pkg) 一句话判断能不能装；deliver 的「找柜+占用」必须是一个原子动作
+> **这题的灵魂**：包裹是实体（Package），柜子用 canFit(pkg) 一句话判断能不能装；deliver 的「找柜+占用」必须是一个原子动作
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 柜子满了怎么办：报错、排队还是推荐附近站点？
 - 包裹超时未取要不要处理？
 
-**默认假设（问不到就按这个走）：**三档尺寸同等级；凭包裹号取件；满了直接抛异常；超时清理只讲不写。
+**默认假设（问不到就按这个走）**：三档尺寸同等级；凭包裹号取件；满了直接抛异常；超时清理只讲不写。
 
 ## 核心 API
 
@@ -43,13 +43,13 @@ classDiagram
         <<enumeration>>
         ordinal()
     }
-    cssClass LockerSize write
+    cssClass "LockerSize" write
     %% Package：真写
     class Package {
         id
         size
     }
-    cssClass Package write
+    cssClass "Package" write
     %% LockerUnit：真写
     class LockerUnit {
         id
@@ -58,32 +58,32 @@ classDiagram
         canFit(pkg)
         isFree()
     }
-    cssClass LockerUnit write
+    cssClass "LockerUnit" write
     %% LockerService：真写
     class LockerService {
         deliver(pkg)
         pickup(packageId)
         findBestLocker(pkg)
     }
-    cssClass LockerService write
+    cssClass "LockerService" write
     %% PickupCodeStore：只讲不写
     class PickupCodeStore {
         <<interface>>
         issueCode()
         verify(code)
     }
-    cssClass PickupCodeStore talk
+    cssClass "PickupCodeStore" talk
     %% NotificationService：只讲不写
     class NotificationService {
         <<interface>>
         notifyPickupReady()
     }
-    cssClass NotificationService talk
+    cssClass "NotificationService" talk
     %% ExpiryCleaner：只讲不写
     class ExpiryCleaner {
         cleanExpired()
     }
-    cssClass ExpiryCleaner talk
+    cssClass "ExpiryCleaner" talk
     LockerService "1" *-- "1..*" LockerUnit : 组合，服务持有全部柜子
     LockerService "1" ..> "1" PickupCodeStore : 依赖，投递成功后发取件码（只讲）
     LockerService "1" ..> "1" NotificationService : 依赖，到柜/超时时发通知（只讲）
@@ -237,7 +237,7 @@ public class Locker {
 
 ### 1. 取件码生成与校验（随机码 + 哈希存）
 
-**Talk track（30–60 秒，照着说）：**“In production I would not use the package id as the credential. On delivery, the service generates a long random code, stores only its hash together with the locker id and an expiry, and sends the plain code to the customer. Pickup verifies the hash, checks expiry, and counts failed attempts, so a leaked database does not leak usable codes and brute force gets rate-limited and locked out.”
+**Talk track（30–60 秒，照着说）**：“In production I would not use the package id as the credential. On delivery, the service generates a long random code, stores only its hash together with the locker id and an expiry, and sends the plain code to the customer. Pickup verifies the hash, checks expiry, and counts failed attempts, so a leaked database does not leak usable codes and brute force gets rate-limited and locked out.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -246,13 +246,13 @@ String issueCode(String packageId, String lockerId);
 boolean verify(String code, String lockerId);
 ```
 
-- **核心不变量 / 并发 / 一致性：**明文码只出现一次（发给用户时），库里只存哈希；码与柜子+包裹绑定且有过期；校验失败计数，超限锁定该柜。
-- **扩展路径（被追问时先写哪几行）：**被要求写时先写：SecureRandom 生成 8 位码 → MessageDigest 哈希 → 存 Map<codeHash, LockerId+expiry>，verify 时重算哈希比对。
-- **与核心代码的接点：**接点：LockerService.deliver 成功占用后调 issueCode；pickup 改为先 verify 再释放柜子。
+- **核心不变量 / 并发 / 一致性**：明文码只出现一次（发给用户时），库里只存哈希；码与柜子+包裹绑定且有过期；校验失败计数，超限锁定该柜。
+- **扩展路径（被追问时先写哪几行）**：被要求写时先写：SecureRandom 生成 8 位码 → MessageDigest 哈希 → 存 Map<codeHash, LockerId+expiry>，verify 时重算哈希比对。
+- **与核心代码的接点**：接点：LockerService.deliver 成功占用后调 issueCode；pickup 改为先 verify 再释放柜子。
 
 ### 2. 超时未取的定时清理与通知
 
-**Talk track（30–60 秒，照着说）：**“I would run a periodic cleaner that scans occupied lockers whose pickup deadline has passed. For each one it first sends a reminder, and after a grace period it releases the locker and marks the package for return to the carrier. The key point is that releasing must go through the same synchronized path as pickup, so the cleaner can never free a locker that was just picked up.”
+**Talk track（30–60 秒，照着说）**：“I would run a periodic cleaner that scans occupied lockers whose pickup deadline has passed. For each one it first sends a reminder, and after a grace period it releases the locker and marks the package for return to the carrier. The key point is that releasing must go through the same synchronized path as pickup, so the cleaner can never free a locker that was just picked up.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -261,13 +261,13 @@ int cleanExpired(long nowMillis);
 // 返回本轮清退的包裹数
 ```
 
-- **核心不变量 / 并发 / 一致性：**清退与取件互斥（同一把锁/同一条件更新）；先通知、后清退；清退后包裹状态可追踪（退回而非消失）。
-- **扩展路径（被追问时先写哪几行）：**先写骨架：遍历 lockers，pkg!=null 且 deadline<now 的收集起来，在 synchronized 块内逐个置空并记录退回清单。
-- **与核心代码的接点：**接点：ExpiryCleaner 定时调用 LockerService 新增的 releaseExpired(now)；deliver 时给 LockerUnit 记 deadline 字段。
+- **核心不变量 / 并发 / 一致性**：清退与取件互斥（同一把锁/同一条件更新）；先通知、后清退；清退后包裹状态可追踪（退回而非消失）。
+- **扩展路径（被追问时先写哪几行）**：先写骨架：遍历 lockers，pkg!=null 且 deadline<now 的收集起来，在 synchronized 块内逐个置空并记录退回清单。
+- **与核心代码的接点**：接点：ExpiryCleaner 定时调用 LockerService 新增的 releaseExpired(now)；deliver 时给 LockerUnit 记 deadline 字段。
 
 ### 3. 多站点选站、柜子故障标记
 
-**Talk track（30–60 秒，照着说）：**“With multiple sites, I would add a LockerSite above the current service: each site owns its lockers, and delivery first picks a site by distance and availability of the needed size, then runs the same best-fit claim inside that site. A faulty locker gets an out-of-service flag, and the claim scan simply skips it, so maintenance never requires changing the allocation logic.”
+**Talk track（30–60 秒，照着说）**：“With multiple sites, I would add a LockerSite above the current service: each site owns its lockers, and delivery first picks a site by distance and availability of the needed size, then runs the same best-fit claim inside that site. A faulty locker gets an out-of-service flag, and the claim scan simply skips it, so maintenance never requires changing the allocation logic.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -276,13 +276,13 @@ LockerSite pickSite(Location at, LockerSize size);
 void markOutOfService(String lockerId);
 ```
 
-- **核心不变量 / 并发 / 一致性：**故障柜永不被分配；选站只看「该尺寸是否有空柜」，不预留跨站状态；站内 claim 仍是原子动作。
-- **扩展路径（被追问时先写哪几行）：**先写：LockerUnit 加 boolean outOfService，deliver 扫描加一条件跳过；再写 Site 列表按距离排序后逐个试 deliver。
-- **与核心代码的接点：**接点：LockerService 升为单站实现，上层 SiteRouter 持有多个 LockerService；deliver 签名加站点参数或由路由层决定。
+- **核心不变量 / 并发 / 一致性**：故障柜永不被分配；选站只看「该尺寸是否有空柜」，不预留跨站状态；站内 claim 仍是原子动作。
+- **扩展路径（被追问时先写哪几行）**：先写：LockerUnit 加 boolean outOfService，deliver 扫描加一条件跳过；再写 Site 列表按距离排序后逐个试 deliver。
+- **与核心代码的接点**：接点：LockerService 升为单站实现，上层 SiteRouter 持有多个 LockerService；deliver 签名加站点参数或由路由层决定。
 
 ### 4. 分布式部署时用 DB 唯一约束防并发抢柜
 
-**Talk track（30–60 秒，照着说）：**“The synchronized block only works inside one JVM. In a distributed deployment the claim becomes a conditional update in the database: update the locker row set package id where id equals the candidate and package id is null. If exactly one row changes, I won the locker; if zero, someone else took it and I retry the next best fit. The invariant stays the same, only the mechanism moves from a lock to the database.”
+**Talk track（30–60 秒，照着说）**：“The synchronized block only works inside one JVM. In a distributed deployment the claim becomes a conditional update in the database: update the locker row set package id where id equals the candidate and package id is null. If exactly one row changes, I won the locker; if zero, someone else took it and I retry the next best fit. The invariant stays the same, only the mechanism moves from a lock to the database.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -291,9 +291,9 @@ int claimInDb(String lockerId, String packageId);
 // UPDATE ... SET package_id=? WHERE id=? AND package_id IS NULL
 ```
 
-- **核心不变量 / 并发 / 一致性：**一个柜子同时最多一个包裹，由 DB 条件更新保证；失败必须重试次优柜，不能报错了事；重试有上限防活锁。
-- **扩展路径（被追问时先写哪几行）：**先写：候选柜按 best-fit 排序成列表，循环 claimInDb，返回 1 即成功，全部失败才抛 no locker。
-- **与核心代码的接点：**接点：替换 LockerService.deliver 内部的 synchronized 占用段，扫描与排序逻辑不变。
+- **核心不变量 / 并发 / 一致性**：一个柜子同时最多一个包裹，由 DB 条件更新保证；失败必须重试次优柜，不能报错了事；重试有上限防活锁。
+- **扩展路径（被追问时先写哪几行）**：先写：候选柜按 best-fit 排序成列表，循环 claimInDb，返回 1 即成功，全部失败才抛 no locker。
+- **与核心代码的接点**：接点：替换 LockerService.deliver 内部的 synchronized 占用段，扫描与排序逻辑不变。
 
 ## Dry run
 

@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：RuleEngine / Decorator（备选）
 - **核心 Java 源码**：[`src/Pizza.java`](../src/Pizza.java)
 
-> **这题的灵魂：**主推 RuleEngine：Topping 是带价实体，券也是规则（CouponRule 拿小计打折），规则顺序即语义
+> **这题的灵魂**：主推 RuleEngine：Topping 是带价实体，券也是规则（CouponRule 拿小计打折），规则顺序即语义
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 价格单位用分还是元？要不要税？
 - 新规则多久加一次、谁来加？
 
-**默认假设（问不到就按这个走）：**尺寸+配料+饼边+一张百分比券；金额用分（long）；税只讲不写。
+**默认假设（问不到就按这个走）**：尺寸+配料+饼边+一张百分比券；金额用分（long）；税只讲不写。
 
 ## 核心 API
 
@@ -46,13 +46,13 @@ classDiagram
         MEDIUM
         LARGE
     }
-    cssClass PizzaSize write
+    cssClass "PizzaSize" write
     %% Topping：真写
     class Topping {
         name
         priceCents
     }
-    cssClass Topping write
+    cssClass "Topping" write
     %% PizzaOrder：真写
     class PizzaOrder {
         size
@@ -61,51 +61,51 @@ classDiagram
         couponCode
         addTopping(t)
     }
-    cssClass PizzaOrder write
+    cssClass "PizzaOrder" write
     %% PriceRule：真写
     class PriceRule {
         <<interface>>
         applyCents(order, subtotalSoFar)
     }
-    cssClass PriceRule write
+    cssClass "PriceRule" write
     %% SizeRule：真写
     class SizeRule {
         applyCents()
     }
-    cssClass SizeRule write
+    cssClass "SizeRule" write
     %% ToppingRule：真写
     class ToppingRule {
         applyCents()
     }
-    cssClass ToppingRule write
+    cssClass "ToppingRule" write
     %% CouponRule：真写
     class CouponRule {
         applyCents(order, subtotal)
     }
-    cssClass CouponRule write
+    cssClass "CouponRule" write
     %% CrustRule：真写
     class CrustRule {
         applyCents()
     }
-    cssClass CrustRule write
+    cssClass "CrustRule" write
     %% PizzaPriceCalculator：真写
     class PizzaPriceCalculator {
         rules
         addRule(rule)
         totalCents(order)
     }
-    cssClass PizzaPriceCalculator write
+    cssClass "PizzaPriceCalculator" write
     %% DecoratorPizza：只讲不写
     class DecoratorPizza {
         <<interface>>
         priceCents()
     }
-    cssClass DecoratorPizza talk
+    cssClass "DecoratorPizza" talk
     %% TaxRule：只讲不写
     class TaxRule {
         applyCents(order, subtotal)
     }
-    cssClass TaxRule talk
+    cssClass "TaxRule" talk
     PizzaPriceCalculator "1" *-- "1..*" PriceRule : 组合，规则列表即执行顺序
     PriceRule "1" <|.. "1" SizeRule : 实现，实现规则接口
     PriceRule "1" <|.. "1" ToppingRule : 实现，实现规则接口
@@ -272,7 +272,7 @@ public class Pizza {
 
 ### 1. 为什么不用 Decorator 做主方案（见 follow-up）
 
-**Talk track（30–60 秒，照着说）：**“Decorator works when each layer adds an independent amount, like toppings. It breaks down for rules that need global context: a percentage coupon needs the subtotal, a buy-one-get-one needs the item count, and tax needs the post-discount total. A rule list gives every rule the whole order and an explicit execution order, so those cases are natural. I would still mention Decorator as the alternative and explain exactly where it stops scaling.”
+**Talk track（30–60 秒，照着说）**：“Decorator works when each layer adds an independent amount, like toppings. It breaks down for rules that need global context: a percentage coupon needs the subtotal, a buy-one-get-one needs the item count, and tax needs the post-discount total. A rule list gives every rule the whole order and an explicit execution order, so those cases are natural. I would still mention Decorator as the alternative and explain exactly where it stops scaling.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -281,13 +281,13 @@ interface PriceRule { long applyCents(PizzaOrder order); }
 // 对比：interface DecoratorPizza { long priceCents(); } 每层只知自己
 ```
 
-- **核心不变量 / 并发 / 一致性：**依赖小计的规则（券/税）必须在加价规则之后执行；规则只读订单不改订单；总价用 long 分计算。
-- **扩展路径（被追问时先写哪几行）：**本版 applyCents 已带 subtotalSoFar 参数，CouponRule 注册最后即可；规则再复杂时可演进成两阶段引擎。
-- **与核心代码的接点：**接点：PizzaPriceCalculator.totalCents 现为规则求和后处理 SAVE10；规则化后券变成两阶段的第二阶段规则。
+- **核心不变量 / 并发 / 一致性**：依赖小计的规则（券/税）必须在加价规则之后执行；规则只读订单不改订单；总价用 long 分计算。
+- **扩展路径（被追问时先写哪几行）**：本版 applyCents 已带 subtotalSoFar 参数，CouponRule 注册最后即可；规则再复杂时可演进成两阶段引擎。
+- **与核心代码的接点**：接点：PizzaPriceCalculator.totalCents 现为规则求和后处理 SAVE10；规则化后券变成两阶段的第二阶段规则。
 
 ### 2. 规则冲突与优先级（券互斥）
 
-**Talk track（30–60 秒，照着说）：**“Rule governance is where pricing systems get messy. I would give each rule a priority and a group: within a mutually exclusive group, like coupons, only the best or first matching rule applies, while additive groups like toppings all apply. The engine sorts by priority, tracks which exclusive groups already fired, and skips the rest. That keeps conflict resolution in one place instead of scattered ifs inside every rule.”
+**Talk track（30–60 秒，照着说）**：“Rule governance is where pricing systems get messy. I would give each rule a priority and a group: within a mutually exclusive group, like coupons, only the best or first matching rule applies, while additive groups like toppings all apply. The engine sorts by priority, tracks which exclusive groups already fired, and skips the rest. That keeps conflict resolution in one place instead of scattered ifs inside every rule.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -296,13 +296,13 @@ int priority();
 String exclusiveGroup(); // null = 可叠加
 ```
 
-- **核心不变量 / 并发 / 一致性：**互斥组内最多一条规则生效；执行顺序由 priority 决定而非注册偶然顺序；跳过规则要有日志可解释总价。
-- **扩展路径（被追问时先写哪几行）：**先写：PriceRule 加 priority/group 两方法，totalCents 排序后用 Set<String> firedGroups 跳过已触发的互斥组。
-- **与核心代码的接点：**接点：PizzaPriceCalculator.addRule 注册时收集元数据；totalCents 循环加互斥判断，现有三条规则 group=null 不受影响。
+- **核心不变量 / 并发 / 一致性**：互斥组内最多一条规则生效；执行顺序由 priority 决定而非注册偶然顺序；跳过规则要有日志可解释总价。
+- **扩展路径（被追问时先写哪几行）**：先写：PriceRule 加 priority/group 两方法，totalCents 排序后用 Set<String> firedGroups 跳过已触发的互斥组。
+- **与核心代码的接点**：接点：PizzaPriceCalculator.addRule 注册时收集元数据；totalCents 循环加互斥判断，现有三条规则 group=null 不受影响。
 
 ### 3. 税费、小费、配送费作为新规则加入
 
-**Talk track（30–60 秒，照着说）：**“Tax, tip, and delivery fee are each just another rule, but order matters: delivery fee is usually added after discounts, tax is computed on the post-discount subtotal, and tip is often a percentage the customer picks. In a two-phase engine, additive rules run first, then percentage rules read the subtotal. Adding any of them is one new class plus registration, with zero changes to size, topping, or crust rules.”
+**Talk track（30–60 秒，照着说）**：“Tax, tip, and delivery fee are each just another rule, but order matters: delivery fee is usually added after discounts, tax is computed on the post-discount subtotal, and tip is often a percentage the customer picks. In a two-phase engine, additive rules run first, then percentage rules read the subtotal. Adding any of them is one new class plus registration, with zero changes to size, topping, or crust rules.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -311,13 +311,13 @@ class TaxRule implements PriceRule { public long applyCents(PizzaOrder o) { /* �
 class DeliveryFeeRule implements PriceRule { public long applyCents(PizzaOrder o) { return 299; } }
 ```
 
-- **核心不变量 / 并发 / 一致性：**税基是折后小计不是原价；配送费不参与打折；百分比规则需要小计输入（两阶段引擎）。
-- **扩展路径（被追问时先写哪几行）：**先写 DeliveryFeeRule 返回固定 299 并注册在券之后；TaxRule 等两阶段引擎就绪后读 subtotal 算税。
-- **与核心代码的接点：**接点：calc.addRule(new DeliveryFeeRule()) 一行接入；PizzaOrder 加 tipPercent 字段供小费规则读取。
+- **核心不变量 / 并发 / 一致性**：税基是折后小计不是原价；配送费不参与打折；百分比规则需要小计输入（两阶段引擎）。
+- **扩展路径（被追问时先写哪几行）**：先写 DeliveryFeeRule 返回固定 299 并注册在券之后；TaxRule 等两阶段引擎就绪后读 subtotal 算税。
+- **与核心代码的接点**：接点：calc.addRule(new DeliveryFeeRule()) 一行接入；PizzaOrder 加 tipPercent 字段供小费规则读取。
 
 ### 4. 规则配置化（从配置/DB 读规则列表）
 
-**Talk track（30–60 秒，照着说）：**“Hard-coding rules means a deploy for every promotion. I would move rule parameters, like topping price or coupon percent, into configuration, and let the engine build the rule list from config at startup or on refresh. The rule classes stay as the vocabulary, config decides which are active and with what numbers. The guardrail is validation: a bad config must fail loudly at load time, never silently misprice orders.”
+**Talk track（30–60 秒，照着说）**：“Hard-coding rules means a deploy for every promotion. I would move rule parameters, like topping price or coupon percent, into configuration, and let the engine build the rule list from config at startup or on refresh. The rule classes stay as the vocabulary, config decides which are active and with what numbers. The guardrail is validation: a bad config must fail loudly at load time, never silently misprice orders.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -326,9 +326,9 @@ List<PriceRule> loadRules(RuleConfig config);
 void reloadRules(RuleConfig config);
 ```
 
-- **核心不变量 / 并发 / 一致性：**配置加载失败保留旧规则继续服务；规则参数有范围校验（折扣不能超 100%）；切换规则集对进行中订单不生效（下单时固化总价）。
-- **扩展路径（被追问时先写哪几行）：**先写 loadRules：读 config 的 toppingPrice/couponPercent 构造对应规则并 addRule；reload 时整体替换 rules 列表引用。
-- **与核心代码的接点：**接点：PizzaPriceCalculator 构造时注入 RuleConfig 构建 rules；totalCents 不变。
+- **核心不变量 / 并发 / 一致性**：配置加载失败保留旧规则继续服务；规则参数有范围校验（折扣不能超 100%）；切换规则集对进行中订单不生效（下单时固化总价）。
+- **扩展路径（被追问时先写哪几行）**：先写 loadRules：读 config 的 toppingPrice/couponPercent 构造对应规则并 addRule；reload 时整体替换 rules 列表引用。
+- **与核心代码的接点**：接点：PizzaPriceCalculator 构造时注入 RuleConfig 构建 rules；totalCents 不变。
 
 ## Dry run
 

@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：图 + BFS / 无 GoF
 - **核心 Java 源码**：[`src/FileConverter.java`](../src/FileConverter.java)
 
-> **这题的灵魂：**口径不变：没有合适的 GoF pattern——格式是图的节点、转换器是边，findPath 用 BFS 找最短链，canConvert 先问能不能转
+> **这题的灵魂**：口径不变：没有合适的 GoF pattern——格式是图的节点、转换器是边，findPath 用 BFS 找最短链，canConvert 先问能不能转
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 转换失败怎么办？
 - 文件大小和处理方式：内存还是流式？
 
-**默认假设（问不到就按这个走）：**最少跳数优先（BFS）；失败抛异常；小文件内存处理，流式只讲不写。
+**默认假设（问不到就按这个走）**：最少跳数优先（BFS）；失败抛异常；小文件内存处理，流式只讲不写。
 
 ## 核心 API
 
@@ -44,14 +44,14 @@ classDiagram
         to()
         convert()
     }
-    cssClass Converter write
+    cssClass "Converter" write
     %% PrefixConverter：真写
     class PrefixConverter {
         from()
         to()
         convert()
     }
-    cssClass PrefixConverter write
+    cssClass "PrefixConverter" write
     %% ConverterGraph：真写
     class ConverterGraph {
         edges
@@ -60,24 +60,24 @@ classDiagram
         findPath(from, to)
         convert(input, from, to)
     }
-    cssClass ConverterGraph write
+    cssClass "ConverterGraph" write
     %% WeightedEdge：只讲不写
     class WeightedEdge {
         cost
         qualityLoss
     }
-    cssClass WeightedEdge talk
+    cssClass "WeightedEdge" talk
     %% PluginLoader：只讲不写
     class PluginLoader {
         loadAll()
     }
-    cssClass PluginLoader talk
+    cssClass "PluginLoader" talk
     %% StreamConverter：只讲不写
     class StreamConverter {
         <<interface>>
         convertStream(in, out)
     }
-    cssClass StreamConverter talk
+    cssClass "StreamConverter" talk
     Converter "1" <|.. "1" PrefixConverter : 实现，实现转换器接口
     Converter "1" <|.. "1" StreamConverter : 实现，扩展接口（只讲）
     ConverterGraph "1" *-- "0..*" Converter : 组合，邻接表持有全部边
@@ -237,7 +237,7 @@ public class FileConverter {
 
 ### 1. 边带权重（质量损耗/耗时）时 BFS 换 Dijkstra
 
-**Talk track（30–60 秒，照着说）：**“Once edges carry costs, quality loss or conversion time, fewest hops is no longer best. The graph stays, but path-finding becomes Dijkstra: a priority queue over formats by accumulated cost, relaxing edges until the target is settled. The came-from reconstruction is identical. I would name the trigger explicitly: uniform edge cost means BFS, weighted cost means Dijkstra, and picking wrong gives a valid but suboptimal chain.”
+**Talk track（30–60 秒，照着说）**：“Once edges carry costs, quality loss or conversion time, fewest hops is no longer best. The graph stays, but path-finding becomes Dijkstra: a priority queue over formats by accumulated cost, relaxing edges until the target is settled. The came-from reconstruction is identical. I would name the trigger explicitly: uniform edge cost means BFS, weighted cost means Dijkstra, and picking wrong gives a valid but suboptimal chain.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -246,13 +246,13 @@ List<Converter> findCheapestPath(String from, String to);
 // PriorityQueue 按累计 cost 扩展，cameFrom 回溯同 BFS
 ```
 
-- **核心不变量 / 并发 / 一致性：**边权非负（损耗/耗时）Dijkstra 才成立；已 settled 节点不再更新；回溯链与最优代价一致。
-- **扩展路径（被追问时先写哪几行）：**先写 Dijkstra 骨架：dist Map + PriorityQueue，弹出最小 dist 格式，逐边 relax 并记 cameFrom。
-- **与核心代码的接点：**接点：ConverterGraph 新增 findCheapestPath 与 findPath 并列；WeightedEdge 提供 cost，Converter 接口可加 cost() 默认 1。
+- **核心不变量 / 并发 / 一致性**：边权非负（损耗/耗时）Dijkstra 才成立；已 settled 节点不再更新；回溯链与最优代价一致。
+- **扩展路径（被追问时先写哪几行）**：先写 Dijkstra 骨架：dist Map + PriorityQueue，弹出最小 dist 格式，逐边 relax 并记 cameFrom。
+- **与核心代码的接点**：接点：ConverterGraph 新增 findCheapestPath 与 findPath 并列；WeightedEdge 提供 cost，Converter 接口可加 cost() 默认 1。
 
 ### 2. 大文件流式转换与临时文件管理
 
-**Talk track（30–60 秒，照着说）：**“Loading whole files into memory breaks on large inputs, so converters should stream: read chunks from an InputStream, transform, write to an OutputStream, chaining streams through the path. Intermediate results go to temp files or piped streams, and temp files must be cleaned up in a finally block even on failure. The graph and path logic are unchanged; only the edge execution model changes from byte arrays to streams.”
+**Talk track（30–60 秒，照着说）**：“Loading whole files into memory breaks on large inputs, so converters should stream: read chunks from an InputStream, transform, write to an OutputStream, chaining streams through the path. Intermediate results go to temp files or piped streams, and temp files must be cleaned up in a finally block even on failure. The graph and path logic are unchanged; only the edge execution model changes from byte arrays to streams.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -261,13 +261,13 @@ void convertStream(InputStream in, OutputStream out, String from, String to);
 // 沿链逐段流式转码，临时文件 finally 清理
 ```
 
-- **核心不变量 / 并发 / 一致性：**内存占用与文件大小无关（分块处理）；临时文件失败也清理；流式链中途失败不产出半成品冒充成功。
-- **扩展路径（被追问时先写哪几行）：**先写 StreamConverter 接口 convertStream(in,out)，ConverterGraph.convertStream 沿 findPath 链逐段接力临时文件。
-- **与核心代码的接点：**接点：新增 StreamConverter 扩展 Converter；ConverterGraph.convert 保留小文件版，大文件走 convertStream。
+- **核心不变量 / 并发 / 一致性**：内存占用与文件大小无关（分块处理）；临时文件失败也清理；流式链中途失败不产出半成品冒充成功。
+- **扩展路径（被追问时先写哪几行）**：先写 StreamConverter 接口 convertStream(in,out)，ConverterGraph.convertStream 沿 findPath 链逐段接力临时文件。
+- **与核心代码的接点**：接点：新增 StreamConverter 扩展 Converter；ConverterGraph.convert 保留小文件版，大文件走 convertStream。
 
 ### 3. 转换器插件化注册（SPI/配置发现）
 
-**Talk track（30–60 秒，照着说）：**“Hard-coding registrations does not scale to dozens of formats. With Java SPI or a config file, converters are discovered at startup: ServiceLoader loads every Converter implementation on the classpath and registers it into the graph. Adding a format becomes dropping in a jar, no graph code changes. The graph is built once at startup and read-only afterwards, which also makes concurrent conversion safe without locks.”
+**Talk track（30–60 秒，照着说）**：“Hard-coding registrations does not scale to dozens of formats. With Java SPI or a config file, converters are discovered at startup: ServiceLoader loads every Converter implementation on the classpath and registers it into the graph. Adding a format becomes dropping in a jar, no graph code changes. The graph is built once at startup and read-only afterwards, which also makes concurrent conversion safe without locks.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -276,13 +276,13 @@ void loadAll(ConverterGraph graph);
 // ServiceLoader.load(Converter.class).forEach(graph::register)
 ```
 
-- **核心不变量 / 并发 / 一致性：**图启动时构建、运行期只读（天然线程安全）；插件加载失败要隔离不能拖垮全部格式；重复边注册要去重或明确覆盖规则。
-- **扩展路径（被追问时先写哪几行）：**先写 PluginLoader.loadAll：ServiceLoader 遍历 Converter 逐个 graph.register，单个失败 catch 后记录跳过。
-- **与核心代码的接点：**接点：启动时 PluginLoader.loadAll(graph) 替代手动 register；ConverterGraph.register 不变。
+- **核心不变量 / 并发 / 一致性**：图启动时构建、运行期只读（天然线程安全）；插件加载失败要隔离不能拖垮全部格式；重复边注册要去重或明确覆盖规则。
+- **扩展路径（被追问时先写哪几行）**：先写 PluginLoader.loadAll：ServiceLoader 遍历 Converter 逐个 graph.register，单个失败 catch 后记录跳过。
+- **与核心代码的接点**：接点：启动时 PluginLoader.loadAll(graph) 替代手动 register；ConverterGraph.register 不变。
 
 ### 4. 环路与不可达的处理（本版靠 visited 防环）
 
-**Talk track（30–60 秒，照着说）：**“Conversion graphs naturally contain cycles, docx to pdf to docx, so traversal must track visited formats or it loops forever; the came-from map doubles as that visited set. Unreachable targets are the other case: BFS exhausts the reachable component and reports no path, which should be a clear error naming both formats, not a hang or a partial conversion. Both behaviors fall out of standard BFS bookkeeping.”
+**Talk track（30–60 秒，照着说）**：“Conversion graphs naturally contain cycles, docx to pdf to docx, so traversal must track visited formats or it loops forever; the came-from map doubles as that visited set. Unreachable targets are the other case: BFS exhausts the reachable component and reports no path, which should be a clear error naming both formats, not a hang or a partial conversion. Both behaviors fall out of standard BFS bookkeeping.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -291,9 +291,9 @@ List<Converter> findPath(String from, String to);
 // cameFrom 兼作 visited 防环；队列耗尽抛 no conversion path
 ```
 
-- **核心不变量 / 并发 / 一致性：**每个格式最多入队一次（visited）；不可达明确报错不挂死；同格式转换返回空链直接透传。
-- **扩展路径（被追问时先写哪几行）：**先写 BFS 骨架：cameFrom.containsKey 跳过已访，队列空仍未达目标抛 IllegalStateException。
-- **与核心代码的接点：**接点：即 ConverterGraph.findPath 现实现；convert 调用前先 findPath 校验可达再执行。
+- **核心不变量 / 并发 / 一致性**：每个格式最多入队一次（visited）；不可达明确报错不挂死；同格式转换返回空链直接透传。
+- **扩展路径（被追问时先写哪几行）**：先写 BFS 骨架：cameFrom.containsKey 跳过已访，队列空仍未达目标抛 IllegalStateException。
+- **与核心代码的接点**：接点：即 ConverterGraph.findPath 现实现；convert 调用前先 findPath 校验可达再执行。
 
 ## Dry run
 

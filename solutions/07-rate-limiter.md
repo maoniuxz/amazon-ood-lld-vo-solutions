@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：Strategy / DI/Clock 注入
 - **核心 Java 源码**：[`src/RateLimiter.java`](../src/RateLimiter.java)
 
-> **这题的灵魂：**算法可换（Strategy）+ 时间可测（Clock 注入，FakeClock 真写）；令牌桶状态是 Bucket 对象，惰性补充不开后台线程
+> **这题的灵魂**：算法可换（Strategy）+ 时间可测（Clock 注入，FakeClock 真写）；令牌桶状态是 Bucket 对象，惰性补充不开后台线程
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 单机还是分布式？
 - 要不要支持突发流量？
 
-**默认假设（问不到就按这个走）：**按 clientId 限流；超限直接拒绝；单机版；令牌桶允许突发到容量上限。
+**默认假设（问不到就按这个走）**：按 clientId 限流；超限直接拒绝；单机版；令牌桶允许突发到容量上限。
 
 ## 核心 API
 
@@ -44,31 +44,31 @@ classDiagram
         <<interface>>
         nowMillis()
     }
-    cssClass Clock write
+    cssClass "Clock" write
     %% SystemClock：真写
     class SystemClock {
         nowMillis()
     }
-    cssClass SystemClock write
+    cssClass "SystemClock" write
     %% FakeClock：真写
     class FakeClock {
         now
         nowMillis()
         advanceMillis(ms)
     }
-    cssClass FakeClock write
+    cssClass "FakeClock" write
     %% RateLimitStrategy：真写
     class RateLimitStrategy {
         <<interface>>
         allow(key)
     }
-    cssClass RateLimitStrategy write
+    cssClass "RateLimitStrategy" write
     %% TokenBucket：真写
     class TokenBucket {
         buckets
         allow(key)
     }
-    cssClass TokenBucket write
+    cssClass "TokenBucket" write
     %% Bucket：真写
     class Bucket {
         tokens
@@ -76,24 +76,24 @@ classDiagram
         refill(now, cap, rate)
         tryConsume()
     }
-    cssClass Bucket write
+    cssClass "Bucket" write
     %% SlidingWindowLog：真写
     class SlidingWindowLog {
         hits
         allow(key)
         evictExpired(q, now)
     }
-    cssClass SlidingWindowLog write
+    cssClass "SlidingWindowLog" write
     %% RateLimiterService：真写
     class RateLimiterService {
         allow(clientId)
     }
-    cssClass RateLimiterService write
+    cssClass "RateLimiterService" write
     %% RedisRateLimiter：只讲不写
     class RedisRateLimiter {
         allow()
     }
-    cssClass RedisRateLimiter talk
+    cssClass "RedisRateLimiter" talk
     RateLimiterService "1" o-- "1" RateLimitStrategy : 聚合，构造注入策略
     RateLimitStrategy "1" <|.. "1" TokenBucket : 实现，实现策略接口
     RateLimitStrategy "1" <|.. "1" SlidingWindowLog : 实现，实现策略接口
@@ -274,7 +274,7 @@ public class RateLimiter {
 
 ### 1. 分布式：Redis + Lua 脚本保证多实例计数原子
 
-**Talk track（30–60 秒，照着说）：**“Once there are multiple instances, local synchronized counters are useless because each node only sees its own traffic. I would move the counter to Redis and run the whole read-check-write as one Lua script, which Redis executes atomically. For a token bucket the script refills based on elapsed time, then either consumes a token or rejects. The algorithm is identical to the in-memory version; only the atomicity mechanism changes.”
+**Talk track（30–60 秒，照着说）**：“Once there are multiple instances, local synchronized counters are useless because each node only sees its own traffic. I would move the counter to Redis and run the whole read-check-write as one Lua script, which Redis executes atomically. For a token bucket the script refills based on elapsed time, then either consumes a token or rejects. The algorithm is identical to the in-memory version; only the atomicity mechanism changes.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -283,13 +283,13 @@ boolean allow(String key);
 // Redis Lua: refill -> if tokens>=1 then tokens-=1 return 1 else return 0
 ```
 
-- **核心不变量 / 并发 / 一致性：**读-算-写必须原子（Lua 单脚本）；多实例共享同一计数；Redis 故障时要明确 fail-open 还是 fail-closed，不能默认放行不限流。
-- **扩展路径（被追问时先写哪几行）：**先写 Lua 骨架三行：HMGET tokens/ts → 按时间差 refill → 判断并 HSET 回写；Java 侧只调 eval。
-- **与核心代码的接点：**接点：新增 RedisRateLimiter implements RateLimitStrategy，构造 RateLimiterService 时替换 TokenBucket 注入。
+- **核心不变量 / 并发 / 一致性**：读-算-写必须原子（Lua 单脚本）；多实例共享同一计数；Redis 故障时要明确 fail-open 还是 fail-closed，不能默认放行不限流。
+- **扩展路径（被追问时先写哪几行）**：先写 Lua 骨架三行：HMGET tokens/ts → 按时间差 refill → 判断并 HSET 回写；Java 侧只调 eval。
+- **与核心代码的接点**：接点：新增 RedisRateLimiter implements RateLimitStrategy，构造 RateLimiterService 时替换 TokenBucket 注入。
 
 ### 2. 多维度组合限流（用户 × 接口）
 
-**Talk track（30–60 秒，照着说）：**“Real limits are multi-dimensional: per user, per API, sometimes per IP. I would compose strategies: the service holds a list of limiters, each with its own key extractor, and a request must pass all of them. The subtlety is ordering and accounting: if the second limiter rejects, the first one already consumed a token, so either check all first and then commit, or accept slight over-counting and say so explicitly.”
+**Talk track（30–60 秒，照着说）**：“Real limits are multi-dimensional: per user, per API, sometimes per IP. I would compose strategies: the service holds a list of limiters, each with its own key extractor, and a request must pass all of them. The subtlety is ordering and accounting: if the second limiter rejects, the first one already consumed a token, so either check all first and then commit, or accept slight over-counting and say so explicitly.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -298,13 +298,13 @@ boolean allowAll(String userId, String api);
 String keyOf(String userId, String api);
 ```
 
-- **核心不变量 / 并发 / 一致性：**多维限流是 AND 语义，任一拒绝即拒绝；先全校验后扣减避免误扣；每维 key 命名空间隔离防串扰。
-- **扩展路径（被追问时先写哪几行）：**先写 List<RateLimitStrategy> + 对应 key 列表，allowAll 先逐个 peek/校验再统一消费（或注明接受近似）。
-- **与核心代码的接点：**接点：RateLimiterService 从单个 strategy 改为组合列表；allow(clientId) 升级为 allow(userId, api)。
+- **核心不变量 / 并发 / 一致性**：多维限流是 AND 语义，任一拒绝即拒绝；先全校验后扣减避免误扣；每维 key 命名空间隔离防串扰。
+- **扩展路径（被追问时先写哪几行）**：先写 List<RateLimitStrategy> + 对应 key 列表，allowAll 先逐个 peek/校验再统一消费（或注明接受近似）。
+- **与核心代码的接点**：接点：RateLimiterService 从单个 strategy 改为组合列表；allow(clientId) 升级为 allow(userId, api)。
 
 ### 3. 限流配置热更新与分级（免费/付费额度）
 
-**Talk track（30–60 秒，照着说）：**“Limits change without redeploys, so configuration lives outside the code: a config store maps tier to capacity and refill rate, and the limiter reads it or receives push updates. Free and paid users simply resolve to different bucket parameters by tier lookup before the allow check. The invariant is that changing config must not reset existing buckets to full, otherwise every config push becomes a free burst for everyone.”
+**Talk track（30–60 秒，照着说）**：“Limits change without redeploys, so configuration lives outside the code: a config store maps tier to capacity and refill rate, and the limiter reads it or receives push updates. Free and paid users simply resolve to different bucket parameters by tier lookup before the allow check. The invariant is that changing config must not reset existing buckets to full, otherwise every config push becomes a free burst for everyone.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -313,13 +313,13 @@ RateLimitConfig configFor(String clientId);
 void onConfigChanged(RateLimitConfig config);
 ```
 
-- **核心不变量 / 并发 / 一致性：**热更新不重置已有令牌计数；分级只改参数不改算法；配置读取失败用上次有效值兜底。
-- **扩展路径（被追问时先写哪几行）：**先写 configFor 按 tier 返回 (capacity, refill)；TokenBucket 参数改 volatile 可更新，allow 时读最新参数但保留 tokens 存量。
-- **与核心代码的接点：**接点：RateLimiterService.allow 前先 configFor(clientId) 选桶参数；TokenBucket 构造参数改为可更新字段。
+- **核心不变量 / 并发 / 一致性**：热更新不重置已有令牌计数；分级只改参数不改算法；配置读取失败用上次有效值兜底。
+- **扩展路径（被追问时先写哪几行）**：先写 configFor 按 tier 返回 (capacity, refill)；TokenBucket 参数改 volatile 可更新，allow 时读最新参数但保留 tokens 存量。
+- **与核心代码的接点**：接点：RateLimiterService.allow 前先 configFor(clientId) 选桶参数；TokenBucket 构造参数改为可更新字段。
 
 ### 4. 拒绝时返回 Retry-After、接入网关层
 
-**Talk track（30–60 秒，照着说）：**“A rejection should tell the client when to retry. The strategy can compute retry-after from the refill rate: missing tokens divided by refill per second. I would surface that in the result instead of a bare boolean, and put the limiter in the API gateway so every service is protected uniformly and abusive traffic is dropped before it reaches business logic. Authentication identity from the gateway also gives a trustworthy rate-limit key.”
+**Talk track（30–60 秒，照着说）**：“A rejection should tell the client when to retry. The strategy can compute retry-after from the refill rate: missing tokens divided by refill per second. I would surface that in the result instead of a bare boolean, and put the limiter in the API gateway so every service is protected uniformly and abusive traffic is dropped before it reaches business logic. Authentication identity from the gateway also gives a trustworthy rate-limit key.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -328,9 +328,9 @@ record Decision(boolean allowed, long retryAfterMillis) {}
 Decision check(String clientId);
 ```
 
-- **核心不变量 / 并发 / 一致性：**Retry-After 必须与真实补充速率一致不能乱报；网关层 key 用已认证身份而非客户端自报；拒绝响应不泄露他人额度信息。
-- **扩展路径（被追问时先写哪几行）：**先写 Decision 记录类，TokenBucket.allow 改为返回 Decision，拒绝时 retryAfter = ceil((1-tokens)/refillPerSec*1000)。
-- **与核心代码的接点：**接点：RateLimitStrategy.allow 返回值升级为 Decision；RateLimiterService 透传给网关层组装 429 响应。
+- **核心不变量 / 并发 / 一致性**：Retry-After 必须与真实补充速率一致不能乱报；网关层 key 用已认证身份而非客户端自报；拒绝响应不泄露他人额度信息。
+- **扩展路径（被追问时先写哪几行）**：先写 Decision 记录类，TokenBucket.allow 改为返回 Decision，拒绝时 retryAfter = ceil((1-tokens)/refillPerSec*1000)。
+- **与核心代码的接点**：接点：RateLimitStrategy.allow 返回值升级为 Decision；RateLimiterService 透传给网关层组装 429 响应。
 
 ## Dry run
 

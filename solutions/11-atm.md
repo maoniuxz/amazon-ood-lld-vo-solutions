@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：Chain of Responsibility / 贪心出钞
 - **核心 Java 源码**：[`src/Atm.java`](../src/Atm.java)
 
-> **这题的灵魂：**取款顺序不能乱：验卡 PIN → 校验链 → 先规划出钞 → 最后同时扣款扣钞；组不出整额就整笔失败
+> **这题的灵魂**：取款顺序不能乱：验卡 PIN → 校验链 → 先规划出钞 → 最后同时扣款扣钞；组不出整额就整笔失败
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 要不要支持存款/查询/转账？
 - 每日限额按什么周期算？
 
-**默认假设（问不到就按这个走）：**只写取款；校验 = 余额 + 单笔限额；面额 100/50/20/10 元贪心；组不出整额整笔拒绝。
+**默认假设（问不到就按这个走）**：只写取款；校验 = 余额 + 单笔限额；面额 100/50/20/10 元贪心；组不出整额整笔拒绝。
 
 ## 核心 API
 
@@ -47,7 +47,7 @@ classDiagram
         accountId
         verifyPin(pin)
     }
-    cssClass Card write
+    cssClass "Card" write
     %% Account：真写
     class Account {
         id
@@ -55,54 +55,54 @@ classDiagram
         canWithdraw(amount)
         debit(amount)
     }
-    cssClass Account write
+    cssClass "Account" write
     %% CashDispenser：真写
     class CashDispenser {
         plan()
         commit()
         load()
     }
-    cssClass CashDispenser write
+    cssClass "CashDispenser" write
     %% WithdrawalValidator：真写
     class WithdrawalValidator {
         <<interface>>
         validate(account, amount)
     }
-    cssClass WithdrawalValidator write
+    cssClass "WithdrawalValidator" write
     %% BalanceValidator：真写
     class BalanceValidator {
         validate()
     }
-    cssClass BalanceValidator write
+    cssClass "BalanceValidator" write
     %% LimitValidator：真写
     class LimitValidator {
         validate()
     }
-    cssClass LimitValidator write
+    cssClass "LimitValidator" write
     %% AtmService：真写
     class AtmService {
         withdraw(card, pin, amount)
         loadCash(denom, count)
     }
-    cssClass AtmService write
+    cssClass "AtmService" write
     %% DailyLimitValidator：只讲不写
     class DailyLimitValidator {
         validate()
     }
-    cssClass DailyLimitValidator talk
+    cssClass "DailyLimitValidator" talk
     %% TransactionLog：只讲不写
     class TransactionLog {
         append()
         reconcile()
     }
-    cssClass TransactionLog talk
+    cssClass "TransactionLog" talk
     %% CardReader：只讲不写
     class CardReader {
         readCard()
         eject()
         retain()
     }
-    cssClass CardReader talk
+    cssClass "CardReader" talk
     AtmService "1" *-- "0..*" Account : 组合，账户表
     AtmService "1" *-- "1" CashDispenser : 组合，出钞器
     AtmService "1" *-- "1..*" WithdrawalValidator : 组合，校验链有序列表
@@ -295,7 +295,7 @@ public class Atm {
 
 ### 1. 每日累计限额（要记当日已取总额）
 
-**Talk track（30–60 秒，照着说）：**“A per-transaction limit is not a daily limit. To enforce the daily cap I need today's withdrawn total per account, which means reading the transaction log or maintaining a daily counter keyed by account and date. The validator then checks amount plus today's total against the cap. The counter must update in the same atomic step as the withdrawal, otherwise parallel withdrawals at two ATMs can each pass the check and jointly exceed the limit.”
+**Talk track（30–60 秒，照着说）**：“A per-transaction limit is not a daily limit. To enforce the daily cap I need today's withdrawn total per account, which means reading the transaction log or maintaining a daily counter keyed by account and date. The validator then checks amount plus today's total against the cap. The counter must update in the same atomic step as the withdrawal, otherwise parallel withdrawals at two ATMs can each pass the check and jointly exceed the limit.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -305,13 +305,13 @@ class DailyLimitValidator implements WithdrawalValidator {
 }
 ```
 
-- **核心不变量 / 并发 / 一致性：**当日累计与扣款原子更新；跨天自动重置（按日期 key）；校验链顺序：先余额后限额或反之要明确且一致。
-- **扩展路径（被追问时先写哪几行）：**先写 Map<String, Long> withdrawnToday（key=accountId+日期），validate 查累计，withdraw 成功后 merge 累加。
-- **与核心代码的接点：**接点：DailyLimitValidator 加入 AtmService.chain；withdraw 扣款后同步更新当日累计。
+- **核心不变量 / 并发 / 一致性**：当日累计与扣款原子更新；跨天自动重置（按日期 key）；校验链顺序：先余额后限额或反之要明确且一致。
+- **扩展路径（被追问时先写哪几行）**：先写 Map<String, Long> withdrawnToday（key=accountId+日期），validate 查累计，withdraw 成功后 merge 累加。
+- **与核心代码的接点**：接点：DailyLimitValidator 加入 AtmService.chain；withdraw 扣款后同步更新当日累计。
 
 ### 2. 贪心失败但存在组合时用 DP 找零（面额非标准时）
 
-**Talk track（30–60 秒，照着说）：**“Greedy works when denominations are canonical and inventory is plentiful. With limited cassettes it can fail even when a combination exists: taking one big note can strand the remainder. The fix is a bounded knapsack DP over denominations and amount, tracking which notes form each reachable amount, then reconstructing the plan. Amounts here are small multiples of the smallest note, so the DP table is tiny and this is very writable if asked.”
+**Talk track（30–60 秒，照着说）**：“Greedy works when denominations are canonical and inventory is plentiful. With limited cassettes it can fail even when a combination exists: taking one big note can strand the remainder. The fix is a bounded knapsack DP over denominations and amount, tracking which notes form each reachable amount, then reconstructing the plan. Amounts here are small multiples of the smallest note, so the DP table is tiny and this is very writable if asked.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -320,13 +320,13 @@ Map<Integer,Integer> planDp(long amountCents);
 // dp[amount] = 用到的面额组合，逐面额有界背包
 ```
 
-- **核心不变量 / 并发 / 一致性：**plan 阶段只读库存不扣减（两段式不变）；DP 必须尊重每档库存上限；无解返回 null 且零副作用。
-- **扩展路径（被追问时先写哪几行）：**先写 dp 数组：dp[0]=空组合，逐面额逐张数扩展可达金额并记前驱，最后回溯组 plan。
-- **与核心代码的接点：**接点：替换 CashDispenser.plan 的贪心实现，commit 与 AtmService 编排不变。
+- **核心不变量 / 并发 / 一致性**：plan 阶段只读库存不扣减（两段式不变）；DP 必须尊重每档库存上限；无解返回 null 且零副作用。
+- **扩展路径（被追问时先写哪几行）**：先写 dp 数组：dp[0]=空组合，逐面额逐张数扩展可达金额并记前驱，最后回溯组 plan。
+- **与核心代码的接点**：接点：替换 CashDispenser.plan 的贪心实现，commit 与 AtmService 编排不变。
 
 ### 3. 存款、查询、转账与跨行手续费
 
-**Talk track（30–60 秒，照着说）：**“Deposit, balance inquiry, and transfer reuse the same skeleton: authenticate, validate, then mutate. Deposit adds a cash-accepting path with note validation and a pending state until counted. Transfer is two account mutations that must be atomic, debit and credit together, with a fee rule if it is interbank. I would keep each operation as its own service method sharing the PIN check, rather than growing withdraw into a switch.”
+**Talk track（30–60 秒，照着说）**：“Deposit, balance inquiry, and transfer reuse the same skeleton: authenticate, validate, then mutate. Deposit adds a cash-accepting path with note validation and a pending state until counted. Transfer is two account mutations that must be atomic, debit and credit together, with a fee rule if it is interbank. I would keep each operation as its own service method sharing the PIN check, rather than growing withdraw into a switch.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -336,13 +336,13 @@ void deposit(String accountId, String pin, long amountCents);
 void transfer(String fromId, String pin, String toId, long amountCents);
 ```
 
-- **核心不变量 / 并发 / 一致性：**转账借贷原子（同事务）；存款先验钞后入账；手续费规则明确且在确认前展示；所有操作先验 PIN。
-- **扩展路径（被追问时先写哪几行）：**先写 balance/deposit 复用验 PIN 段；transfer 在 synchronized/事务内先查余额再一扣一加，手续费单独记账。
-- **与核心代码的接点：**接点：AtmService 新增三个方法与 withdraw 并列；Account.balanceCents 为唯一余额事实源。
+- **核心不变量 / 并发 / 一致性**：转账借贷原子（同事务）；存款先验钞后入账；手续费规则明确且在确认前展示；所有操作先验 PIN。
+- **扩展路径（被追问时先写哪几行）**：先写 balance/deposit 复用验 PIN 段；transfer 在 synchronized/事务内先查余额再一扣一加，手续费单独记账。
+- **与核心代码的接点**：接点：AtmService 新增三个方法与 withdraw 并列；Account.balanceCents 为唯一余额事实源。
 
 ### 4. 吞卡、断电时扣款未出钞的对账与冲正
 
-**Talk track（30–60 秒，照着说）：**“The dangerous failure is debit without dispense: power dies after the account is charged but before notes come out. The defense is a transaction log: write a pending record before mutating anything, mark it success after dispensing, and let reconciliation reverse any record stuck in pending. Card retention is similar: after repeated wrong PINs the machine keeps the card and logs it, because returning it would enable guessing attacks.”
+**Talk track（30–60 秒，照着说）**：“The dangerous failure is debit without dispense: power dies after the account is charged but before notes come out. The defense is a transaction log: write a pending record before mutating anything, mark it success after dispensing, and let reconciliation reverse any record stuck in pending. Card retention is similar: after repeated wrong PINs the machine keeps the card and logs it, because returning it would enable guessing attacks.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -352,9 +352,9 @@ void completeTx(String txId);
 int reconcile(); // 冲正超时 PENDING
 ```
 
-- **核心不变量 / 并发 / 一致性：**先落流水再动钱；PENDING 超时必冲正；吞卡必留日志且卡不可再用；对账结果可审计。
-- **扩展路径（被追问时先写哪几行）：**先写 TransactionLog.append 返回 txId，withdraw 开头 beginTx、出钞成功 completeTx；reconcile 扫 PENDING 超时单退回余额。
-- **与核心代码的接点：**接点：AtmService.withdraw 五步编排前后插入流水两步；CardReader.retain 在 PIN 错误超限时调用。
+- **核心不变量 / 并发 / 一致性**：先落流水再动钱；PENDING 超时必冲正；吞卡必留日志且卡不可再用；对账结果可审计。
+- **扩展路径（被追问时先写哪几行）**：先写 TransactionLog.append 返回 txId，withdraw 开头 beginTx、出钞成功 completeTx；reconcile 扫 PENDING 超时单退回余额。
+- **与核心代码的接点**：接点：AtmService.withdraw 五步编排前后插入流水两步；CardReader.retain 在 PIN 错误超限时调用。
 
 ## Dry run
 

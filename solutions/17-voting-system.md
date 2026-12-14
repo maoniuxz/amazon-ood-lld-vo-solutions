@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：集合不变量
 - **核心 Java 源码**：[`src/Voting.java`](../src/Voting.java)
 
-> **这题的灵魂：**一人一票是核心不变量：Voter 是实体，hasVoted/isOpen 守住校验，计票与防重同一临界区
+> **这题的灵魂**：一人一票是核心不变量：Voter 是实体，hasVoted/isOpen 守住校验，计票与防重同一临界区
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 结果实时可见还是关闭后公布？
 - 并列怎么处理？
 
-**默认假设（问不到就按这个走）：**一人一票单选；选民用 id 字符串示意；实时可查；并列取先达者（口头说明）。
+**默认假设（问不到就按这个走）**：一人一票单选；选民用 id 字符串示意；实时可查；并列取先达者（口头说明）。
 
 ## 核心 API
 
@@ -45,19 +45,19 @@ classDiagram
         OPEN
         CLOSED
     }
-    cssClass ElectionStatus write
+    cssClass "ElectionStatus" write
     %% Candidate：真写
     class Candidate {
         id
         name
     }
-    cssClass Candidate write
+    cssClass "Candidate" write
     %% Voter：真写
     class Voter {
         id
         name
     }
-    cssClass Voter write
+    cssClass "Voter" write
     %% Election：真写
     class Election {
         candidates
@@ -67,18 +67,18 @@ classDiagram
         hasVoted(voter)
         winner()
     }
-    cssClass Election write
+    cssClass "Election" write
     %% VoterRegistry：只讲不写
     class VoterRegistry {
         isEligible(voterId)
     }
-    cssClass VoterRegistry talk
+    cssClass "VoterRegistry" talk
     %% Ballot：只讲不写
     class Ballot {
         voterToken
         candidateId
     }
-    cssClass Ballot talk
+    cssClass "Ballot" talk
     Election "1" *-- "1..*" Candidate : 组合，候选人表
     Election "1" --> "1" ElectionStatus : 关联，选举当前状态
     Election "1" ..> "1" VoterRegistry : 依赖，投票前查资格（只讲）
@@ -224,7 +224,7 @@ public class Voting {
 
 ### 1. 排序投票（IRV 计票轮次淘汰）
 
-**Talk track（30–60 秒，照着说）：**“Ranked-choice voting changes the ballot and the count, not the integrity rules. Each ballot is an ordered list of candidates; counting runs in rounds, each round tallying first choices among candidates still alive, eliminating the lowest, and transferring those ballots to their next choice until someone has a majority. One-person-one-vote still applies per ballot, so the duplicate check is unchanged; only tally becomes a loop over rounds.”
+**Talk track（30–60 秒，照着说）**：“Ranked-choice voting changes the ballot and the count, not the integrity rules. Each ballot is an ordered list of candidates; counting runs in rounds, each round tallying first choices among candidates still alive, eliminating the lowest, and transferring those ballots to their next choice until someone has a majority. One-person-one-vote still applies per ballot, so the duplicate check is unchanged; only tally becomes a loop over rounds.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -233,13 +233,13 @@ void castRankedVote(String voterId, List<String> ranking);
 String winnerIrv();
 ```
 
-- **核心不变量 / 并发 / 一致性：**一人一票不变（防重集）；每轮淘汰最低者并转移选票；过半数即胜出，票数守恒（转移不丢票）。
-- **扩展路径（被追问时先写哪几行）：**先写：存 List<List<String>> ballots，winnerIrv 循环：统计存活候选人首选票 → 过半返回 → 淘汰最低者重复。
-- **与核心代码的接点：**接点：Election 新增 ballots 列表与 castRankedVote 复用 votedVoterIds 防重；winner() 保留简单多数版。
+- **核心不变量 / 并发 / 一致性**：一人一票不变（防重集）；每轮淘汰最低者并转移选票；过半数即胜出，票数守恒（转移不丢票）。
+- **扩展路径（被追问时先写哪几行）**：先写：存 List<List<String>> ballots，winnerIrv 循环：统计存活候选人首选票 → 过半返回 → 淘汰最低者重复。
+- **与核心代码的接点**：接点：Election 新增 ballots 列表与 castRankedVote 复用 votedVoterIds 防重；winner() 保留简单多数版。
 
 ### 2. 选民名册与资格校验、匿名与可审计的矛盾
 
-**Talk track（30–60 秒，照着说）：**“Eligibility and anonymity pull in opposite directions: we must verify a voter is registered and has not voted, but the ballot itself must not be linkable to the voter. Real systems split the two records: the registry marks that a credential was used, while ballots are stored with no voter identity, ideally shuffled or encrypted. Auditability then comes from recounting anonymous ballots and reconciling counts, not from tracing individual votes.”
+**Talk track（30–60 秒，照着说）**：“Eligibility and anonymity pull in opposite directions: we must verify a voter is registered and has not voted, but the ballot itself must not be linkable to the voter. Real systems split the two records: the registry marks that a credential was used, while ballots are stored with no voter identity, ideally shuffled or encrypted. Auditability then comes from recounting anonymous ballots and reconciling counts, not from tracing individual votes.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -249,13 +249,13 @@ void markVoted(String voterId);
 void storeAnonymousBallot(String candidateId);
 ```
 
-- **核心不变量 / 并发 / 一致性：**资格凭证与选票内容分开存、无关联键；已投标记与选票入箱原子；总票数与已投人数可对账。
-- **扩展路径（被追问时先写哪几行）：**先写 VoterRegistry.isEligible/markVoted，castVote 改为：查资格 → markVoted → storeAnonymousBallot(candidateId) 不带 voterId。
-- **与核心代码的接点：**接点：Election.castVote 内部拆两步；votedVoterIds 迁到 VoterRegistry，tally 只由匿名选票聚合。
+- **核心不变量 / 并发 / 一致性**：资格凭证与选票内容分开存、无关联键；已投标记与选票入箱原子；总票数与已投人数可对账。
+- **扩展路径（被追问时先写哪几行）**：先写 VoterRegistry.isEligible/markVoted，castVote 改为：查资格 → markVoted → storeAnonymousBallot(candidateId) 不带 voterId。
+- **与核心代码的接点**：接点：Election.castVote 内部拆两步；votedVoterIds 迁到 VoterRegistry，tally 只由匿名选票聚合。
 
 ### 3. 分布式计票：分片计数 + 汇总，防重复票用选民 id 幂等键
 
-**Talk track（30–60 秒，照着说）：**“At scale, counting shards by candidate or region and aggregates, which is easy because counts add. The hard part is duplicate prevention across nodes: the voter id becomes an idempotency key, claimed atomically in a shared store with a conditional insert, so the same voter submitted twice, even to different nodes, counts once. Sharding the tally without centralizing the duplicate check would let double votes slip through different shards.”
+**Talk track（30–60 秒，照着说）**：“At scale, counting shards by candidate or region and aggregates, which is easy because counts add. The hard part is duplicate prevention across nodes: the voter id becomes an idempotency key, claimed atomically in a shared store with a conditional insert, so the same voter submitted twice, even to different nodes, counts once. Sharding the tally without centralizing the duplicate check would let double votes slip through different shards.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -264,13 +264,13 @@ boolean claimVoter(String voterId); // 条件插入，成功才计票
 Map<String,Integer> aggregate(List<Map<String,Integer>> shards);
 ```
 
-- **核心不变量 / 并发 / 一致性：**防重必须全局原子（幂等键条件插入）；分片计数可加总；claim 成功与计票之间失败要有补偿/对账。
-- **扩展路径（被追问时先写哪几行）：**先写 claimVoter 用 Set.add 的原子语义模拟条件插入（分布式版换 DB 唯一键），castVote 先 claim 再 tally.merge。
-- **与核心代码的接点：**接点：Election.castVote 的 votedVoterIds.add 升级为 claimVoter；tally 按分片拆分后 aggregate 汇总。
+- **核心不变量 / 并发 / 一致性**：防重必须全局原子（幂等键条件插入）；分片计数可加总；claim 成功与计票之间失败要有补偿/对账。
+- **扩展路径（被追问时先写哪几行）**：先写 claimVoter 用 Set.add 的原子语义模拟条件插入（分布式版换 DB 唯一键），castVote 先 claim 再 tally.merge。
+- **与核心代码的接点**：接点：Election.castVote 的 votedVoterIds.add 升级为 claimVoter；tally 按分片拆分后 aggregate 汇总。
 
 ### 4. 大规模选举的结果分页与实时推送
 
-**Talk track（30–60 秒，照着说）：**“Results at scale are a read problem: a leaderboard endpoint with pagination over candidates, plus pushed updates as counts change. I would serve counts from the aggregated tally, cache the ranking briefly, and push deltas over a websocket or server-sent events with throttling, because exact real-time per vote is wasteful. The invariant is that displayed totals are eventually consistent with the ballot box and labeled with an as-of time.”
+**Talk track（30–60 秒，照着说）**：“Results at scale are a read problem: a leaderboard endpoint with pagination over candidates, plus pushed updates as counts change. I would serve counts from the aggregated tally, cache the ranking briefly, and push deltas over a websocket or server-sent events with throttling, because exact real-time per vote is wasteful. The invariant is that displayed totals are eventually consistent with the ballot box and labeled with an as-of time.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -279,9 +279,9 @@ List<Candidate> leaderboard(int page, int size);
 void subscribeResults(Consumer<Map<String,Integer>> listener);
 ```
 
-- **核心不变量 / 并发 / 一致性：**结果展示可最终一致但要标时间戳；分页排序稳定（票数相同按 id 兜底）；推送限流防广播风暴。
-- **扩展路径（被追问时先写哪几行）：**先写 leaderboard：tally 按票数降序、id 升序排序后 subList 分页；subscribeResults 存监听器列表，castVote 后节流通知。
-- **与核心代码的接点：**接点：Election 新增 leaderboard/subscribeResults 只读方法；castVote 成功后触发推送。
+- **核心不变量 / 并发 / 一致性**：结果展示可最终一致但要标时间戳；分页排序稳定（票数相同按 id 兜底）；推送限流防广播风暴。
+- **扩展路径（被追问时先写哪几行）**：先写 leaderboard：tally 按票数降序、id 升序排序后 subList 分页；subscribeResults 存监听器列表，castVote 后节流通知。
+- **与核心代码的接点**：接点：Election 新增 leaderboard/subscribeResults 只读方法；castVote 成功后触发推送。
 
 ## Dry run
 

@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：状态机 / 原子 claim
 - **核心 Java 源码**：[`src/MovieTicket.java`](../src/MovieTicket.java)
 
-> **这题的灵魂：**座位三态 AVAILABLE → HELD → BOOKED；Seat 用 isAvailable/holdExpired/isHeldBy 回答状态问题，锁座全有或全无
+> **这题的灵魂**：座位三态 AVAILABLE → HELD → BOOKED；Seat 用 isAvailable/holdExpired/isHeldBy 回答状态问题，锁座全有或全无
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 一张订单最多选几个座？
 - 锁座过期是主动释放还是惰性判断？
 
-**默认假设（问不到就按这个走）：**锁座 10 分钟；用户点选座位；惰性过期（判断时比时间）；不做退款。
+**默认假设（问不到就按这个走）**：锁座 10 分钟；用户点选座位；惰性过期（判断时比时间）；不做退款。
 
 ## 核心 API
 
@@ -45,13 +45,13 @@ classDiagram
         HELD
         BOOKED
     }
-    cssClass SeatStatus write
+    cssClass "SeatStatus" write
     %% Movie：真写
     class Movie {
         title
         durationMinutes
     }
-    cssClass Movie write
+    cssClass "Movie" write
     %% Seat：真写
     class Seat {
         id
@@ -62,38 +62,38 @@ classDiagram
         holdExpired(now)
         isHeldBy(user, now)
     }
-    cssClass Seat write
+    cssClass "Seat" write
     %% Show：真写
     class Show {
         movie
         seats
         seat(id)
     }
-    cssClass Show write
+    cssClass "Show" write
     %% BookingService：真写
     class BookingService {
         hold()
         confirm()
     }
-    cssClass BookingService write
+    cssClass "BookingService" write
     %% PaymentGateway：只讲不写
     class PaymentGateway {
         <<interface>>
         pay()
         refund()
     }
-    cssClass PaymentGateway talk
+    cssClass "PaymentGateway" talk
     %% HoldExpiryJob：只讲不写
     class HoldExpiryJob {
         releaseExpired()
     }
-    cssClass HoldExpiryJob talk
+    cssClass "HoldExpiryJob" talk
     %% Cinema：只讲不写
     class Cinema {
         screens
         shows
     }
-    cssClass Cinema talk
+    cssClass "Cinema" talk
     Show "1" *-- "1..*" Seat : 组合，一场放映持有全部座位
     Seat "1" --> "1" SeatStatus : 关联，座位当前状态
     BookingService "1" ..> "1" Show : 依赖，在指定场次上锁座/确认
@@ -261,7 +261,7 @@ public class MovieTicket {
 
 ### 1. 定时任务主动回收过期锁座
 
-**Talk track（30–60 秒，照着说）：**“Lazy expiry already makes correctness work: an expired hold is treated as available. A background job is only about freshness of the seat map, so users do not see seats as held when they are actually free. The job periodically scans held seats past their deadline and flips them back to available, using the same lock as hold and confirm, so it can never release a seat that was just confirmed.”
+**Talk track（30–60 秒，照着说）**：“Lazy expiry already makes correctness work: an expired hold is treated as available. A background job is only about freshness of the seat map, so users do not see seats as held when they are actually free. The job periodically scans held seats past their deadline and flips them back to available, using the same lock as hold and confirm, so it can never release a seat that was just confirmed.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -270,13 +270,13 @@ int releaseExpired(Show show, long nowMillis);
 // 返回回收的座位数
 ```
 
-- **核心不变量 / 并发 / 一致性：**回收与 hold/confirm 互斥；只回收 HELD 且已过期的，BOOKED 永不动；回收是优化不是正确性依赖（惰性判断兜底）。
-- **扩展路径（被追问时先写哪几行）：**先写 releaseExpired：遍历 show.seats，status==HELD 且 holdUntil<=now 的置 AVAILABLE 并清 heldBy，整段 synchronized。
-- **与核心代码的接点：**接点：HoldExpiryJob 定时对每场 Show 调 BookingService.releaseExpired；hold 的惰性过期逻辑保留。
+- **核心不变量 / 并发 / 一致性**：回收与 hold/confirm 互斥；只回收 HELD 且已过期的，BOOKED 永不动；回收是优化不是正确性依赖（惰性判断兜底）。
+- **扩展路径（被追问时先写哪几行）**：先写 releaseExpired：遍历 show.seats，status==HELD 且 holdUntil<=now 的置 AVAILABLE 并清 heldBy，整段 synchronized。
+- **与核心代码的接点**：接点：HoldExpiryJob 定时对每场 Show 调 BookingService.releaseExpired；hold 的惰性过期逻辑保留。
 
 ### 2. 支付失败/取消时释放锁座
 
-**Talk track（30–60 秒，照着说）：**“Payment sits between hold and confirm. If payment fails or the user cancels, I explicitly release the hold instead of waiting for expiry, so the seats return to the pool immediately. The release must check ownership, only the holder can release, and it must be idempotent, because payment callbacks can arrive twice. If payment succeeds but confirm fails, that is a refund path, not a silent retry.”
+**Talk track（30–60 秒，照着说）**：“Payment sits between hold and confirm. If payment fails or the user cancels, I explicitly release the hold instead of waiting for expiry, so the seats return to the pool immediately. The release must check ownership, only the holder can release, and it must be idempotent, because payment callbacks can arrive twice. If payment succeeds but confirm fails, that is a refund path, not a silent retry.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -285,13 +285,13 @@ boolean release(Show show, List<String> seatIds, String user);
 boolean payAndConfirm(Show show, List<String> seatIds, String user, long now);
 ```
 
-- **核心不变量 / 并发 / 一致性：**只有持有人能释放；release 幂等（重复调用无副作用）；支付成功与 BOOKED 之间不能出现「扣款无票」无补偿状态。
-- **扩展路径（被追问时先写哪几行）：**先写 release：校验每座 HELD 且 heldBy==user 后置 AVAILABLE；payAndConfirm 里 pay 失败调 release、成功调 confirm。
-- **与核心代码的接点：**接点：BookingService 构造注入 PaymentGateway；confirm 前插入 pay，失败分支调 release。
+- **核心不变量 / 并发 / 一致性**：只有持有人能释放；release 幂等（重复调用无副作用）；支付成功与 BOOKED 之间不能出现「扣款无票」无补偿状态。
+- **扩展路径（被追问时先写哪几行）**：先写 release：校验每座 HELD 且 heldBy==user 后置 AVAILABLE；payAndConfirm 里 pay 失败调 release、成功调 confirm。
+- **与核心代码的接点**：接点：BookingService 构造注入 PaymentGateway；confirm 前插入 pay，失败分支调 release。
 
 ### 3. 影院/影厅/多场次的完整层级建模
 
-**Talk track（30–60 秒，照着说）：**“The full hierarchy is Cinema contains screens, each screen has shows, and each show owns its seat map, because the same physical seat is a different inventory item for every showtime. That last point is the modeling key: seat state belongs to the show, not to the auditorium layout. The layout, rows and seat types, can be shared as a template that each show copies when it is created.”
+**Talk track（30–60 秒，照着说）**：“The full hierarchy is Cinema contains screens, each screen has shows, and each show owns its seat map, because the same physical seat is a different inventory item for every showtime. That last point is the modeling key: seat state belongs to the show, not to the auditorium layout. The layout, rows and seat types, can be shared as a template that each show copies when it is created.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -300,13 +300,13 @@ class Cinema { List<Screen> screens; }
 class Screen { List<Show> shows; SeatLayout layout; }
 ```
 
-- **核心不变量 / 并发 / 一致性：**座位状态挂在 Show 上而非影厅；同一影厅不同场次互不影响；布局模板只读、场次座位是副本。
-- **扩展路径（被追问时先写哪几行）：**先写 Cinema/Screen 两个容器类和 addShow，再让 Show 构造时按 layout 生成 seats（本版按数量生成是其简化）。
-- **与核心代码的接点：**接点：BookingService 的 hold/confirm 签名不变，仍以 Show 为单位；上层按影院/场次查到 Show 再传入。
+- **核心不变量 / 并发 / 一致性**：座位状态挂在 Show 上而非影厅；同一影厅不同场次互不影响；布局模板只读、场次座位是副本。
+- **扩展路径（被追问时先写哪几行）**：先写 Cinema/Screen 两个容器类和 addShow，再让 Show 构造时按 layout 生成 seats（本版按数量生成是其简化）。
+- **与核心代码的接点**：接点：BookingService 的 hold/confirm 签名不变，仍以 Show 为单位；上层按影院/场次查到 Show 再传入。
 
 ### 4. 高并发下用 Redis 分布式锁或 DB 行锁替代 synchronized
 
-**Talk track（30–60 秒，照着说）：**“Synchronized only serializes one JVM. Under real concurrency the atomic unit is still check-all-seats then claim-all-seats, but the mechanism becomes either a database transaction with row locks on the seat rows, or a Redis lock per show with a short TTL. I prefer the database version because the seat state already lives there: select for update, re-check status and expiry inside the transaction, then update. The all-or-nothing invariant is identical.”
+**Talk track（30–60 秒，照着说）**：“Synchronized only serializes one JVM. Under real concurrency the atomic unit is still check-all-seats then claim-all-seats, but the mechanism becomes either a database transaction with row locks on the seat rows, or a Redis lock per show with a short TTL. I prefer the database version because the seat state already lives there: select for update, re-check status and expiry inside the transaction, then update. The all-or-nothing invariant is identical.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -315,9 +315,9 @@ boolean holdInTx(String showId, List<String> seatIds, String user);
 // SELECT ... FOR UPDATE 后在事务内校验并更新
 ```
 
-- **核心不变量 / 并发 / 一致性：**校验与占用同一事务/同一锁；锁粒度到场次或座位行，不能全局锁；锁必须带超时防死锁占座。
-- **扩展路径（被追问时先写哪几行）：**先写事务骨架：begin → 按 seatId 排序加行锁（防死锁）→ 复用本版两遍校验 → update HELD → commit。
-- **与核心代码的接点：**接点：替换 BookingService.hold/confirm 的 synchronized 实现，Seat 状态字段与 TTL 语义不变。
+- **核心不变量 / 并发 / 一致性**：校验与占用同一事务/同一锁；锁粒度到场次或座位行，不能全局锁；锁必须带超时防死锁占座。
+- **扩展路径（被追问时先写哪几行）**：先写事务骨架：begin → 按 seatId 排序加行锁（防死锁）→ 复用本版两遍校验 → update HELD → commit。
+- **与核心代码的接点**：接点：替换 BookingService.hold/confirm 的 synchronized 实现，Seat 状态字段与 TTL 语义不变。
 
 ## Dry run
 

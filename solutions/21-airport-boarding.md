@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：优先队列
 - **核心 Java 源码**：[`src/Boarding.java`](../src/Boarding.java)
 
-> **这题的灵魂：**登机顺序 = 组别优先、同组先值机先登：BOARDING_ORDER 比较器单独命名，规则变更只改一处
+> **这题的灵魂**：登机顺序 = 组别优先、同组先值机先登：BOARDING_ORDER 比较器单独命名，规则变更只改一处
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 特殊乘客（婴儿、轮椅）怎么优先？
 - 关闸时间后还能登机吗？
 
-**默认假设（问不到就按这个走）：**四组（头等/商务/优经/经济）；同组按值机序号；批量叫号；关闸即 NO_SHOW。
+**默认假设（问不到就按这个走）**：四组（头等/商务/优经/经济）；同组按值机序号；批量叫号；关闸即 NO_SHOW。
 
 ## 核心 API
 
@@ -46,7 +46,7 @@ classDiagram
         ECONOMY_PREMIUM
         ECONOMY
     }
-    cssClass BoardingGroup write
+    cssClass "BoardingGroup" write
     %% PassengerStatus：真写
     class PassengerStatus {
         <<enumeration>>
@@ -54,13 +54,13 @@ classDiagram
         BOARDED
         NO_SHOW
     }
-    cssClass PassengerStatus write
+    cssClass "PassengerStatus" write
     %% Flight：真写
     class Flight {
         number
         gate
     }
-    cssClass Flight write
+    cssClass "Flight" write
     %% Passenger：真写
     class Passenger {
         id
@@ -70,7 +70,7 @@ classDiagram
         checkInSeq
         status
     }
-    cssClass Passenger write
+    cssClass "Passenger" write
     %% BoardingService：真写
     class BoardingService {
         flight
@@ -80,18 +80,18 @@ classDiagram
         boardNext(n)
         closeGate()
     }
-    cssClass BoardingService write
+    cssClass "BoardingService" write
     %% NotificationService：只讲不写
     class NotificationService {
         <<interface>>
         notifyBoarding(group)
     }
-    cssClass NotificationService talk
+    cssClass "NotificationService" talk
     %% OverbookingHandler：只讲不写
     class OverbookingHandler {
         seekVolunteers()
     }
-    cssClass OverbookingHandler talk
+    cssClass "OverbookingHandler" talk
     BoardingService "1" *-- "0..*" Passenger : 组合，优先队列持有待登机乘客
     Passenger "1" --> "1" BoardingGroup : 关联，乘客组别
     Passenger "1" --> "1" PassengerStatus : 关联，乘客状态
@@ -244,7 +244,7 @@ public class Boarding {
 
 ### 1. 特殊需求乘客（轮椅/婴儿）插入最高优先
 
-**Talk track（30–60 秒，照着说）：**“Passengers needing assistance, wheelchair users or families with infants, board before everyone, ahead of first class. I would model that as a flag on the passenger and put it first in the comparator, before group and check-in sequence. Putting the rule in the comparator rather than special-casing boardNext keeps all ordering policy in one place, and adding another priority tier later is one more comparator layer.”
+**Talk track（30–60 秒，照着说）**：“Passengers needing assistance, wheelchair users or families with infants, board before everyone, ahead of first class. I would model that as a flag on the passenger and put it first in the comparator, before group and check-in sequence. Putting the rule in the comparator rather than special-casing boardNext keeps all ordering policy in one place, and adding another priority tier later is one more comparator layer.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -253,13 +253,13 @@ boolean needsAssistance;
 // 比较器：needsAssistance -> group -> checkInSeq
 ```
 
-- **核心不变量 / 并发 / 一致性：**特殊需求永远最先；排序规则全在比较器一处；同层内顺序确定（checkInSeq 兜底）。
-- **扩展路径（被追问时先写哪几行）：**先写：Passenger 加 needsAssistance 字段，queue 比较器最前面加 comparing(p -> !p.needsAssistance)。
-- **与核心代码的接点：**接点：BoardingService.queue 的 Comparator 改造；checkIn/boardNext 不变。
+- **核心不变量 / 并发 / 一致性**：特殊需求永远最先；排序规则全在比较器一处；同层内顺序确定（checkInSeq 兜底）。
+- **扩展路径（被追问时先写哪几行）**：先写：Passenger 加 needsAssistance 字段，queue 比较器最前面加 comparing(p -> !p.needsAssistance)。
+- **与核心代码的接点**：接点：BoardingService.queue 的 Comparator 改造；checkIn/boardNext 不变。
 
 ### 2. 超售时的志愿者征集与补偿（和登机顺序反着用）
 
-**Talk track（30–60 秒，照着说）：**“Overbooking flips the priority logic: to find volunteers to give up seats, you approach the lowest-priority passengers first, economy, late check-in, cheapest fare, offering escalating compensation. The same ordering data drives it in reverse, which is a nice reuse to point out. Volunteers are rebooked and compensated; only if nobody volunteers do you involuntarily deny boarding, by the same reverse order with regulatory compensation.”
+**Talk track（30–60 秒，照着说）**：“Overbooking flips the priority logic: to find volunteers to give up seats, you approach the lowest-priority passengers first, economy, late check-in, cheapest fare, offering escalating compensation. The same ordering data drives it in reverse, which is a nice reuse to point out. Volunteers are rebooked and compensated; only if nobody volunteers do you involuntarily deny boarding, by the same reverse order with regulatory compensation.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -268,13 +268,13 @@ List<Passenger> seekVolunteers(int seatsNeeded);
 // 反向优先级：组别低、值机晚、票价低先谈
 ```
 
-- **核心不变量 / 并发 / 一致性：**志愿者优先于强制拒载；征集顺序与登机顺序反向复用同一比较器；补偿与改签原子完成不能只拿钱没票。
-- **扩展路径（被追问时先写哪几行）：**先写 seekVolunteers：byId 中未登机乘客按比较器逆序排序，取前 seatsNeeded 名谈补偿并标记改签。
-- **与核心代码的接点：**接点：BoardingService 新增 seekVolunteers 复用 queue 比较器 reversed；closeGate 前处理超售。
+- **核心不变量 / 并发 / 一致性**：志愿者优先于强制拒载；征集顺序与登机顺序反向复用同一比较器；补偿与改签原子完成不能只拿钱没票。
+- **扩展路径（被追问时先写哪几行）**：先写 seekVolunteers：byId 中未登机乘客按比较器逆序排序，取前 seatsNeeded 名谈补偿并标记改签。
+- **与核心代码的接点**：接点：BoardingService 新增 seekVolunteers 复用 queue 比较器 reversed；closeGate 前处理超售。
 
 ### 3. 多登机口并行与广播通知
 
-**Talk track（30–60 秒，照着说）：**“Parallel gates mean boarding calls must reach the right passengers: each gate boards its own flight, and notifications go by group to that flight's passengers only. I would keep one BoardingService per flight, which the current design already is, and have boardNext trigger a notification to the called group. The concurrency concern is per-flight, so synchronized per service instance is enough; there is no cross-flight shared state to protect.”
+**Talk track（30–60 秒，照着说）**：“Parallel gates mean boarding calls must reach the right passengers: each gate boards its own flight, and notifications go by group to that flight's passengers only. I would keep one BoardingService per flight, which the current design already is, and have boardNext trigger a notification to the called group. The concurrency concern is per-flight, so synchronized per service instance is enough; there is no cross-flight shared state to protect.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -283,13 +283,13 @@ void notifyBoarding(String flightId, BoardingGroup group);
 // 一航班一个 BoardingService 实例，互不共享状态
 ```
 
-- **核心不变量 / 并发 / 一致性：**通知按航班+组别精准广播不串航班；每航班状态隔离；叫号与通知顺序一致（先叫后播）。
-- **扩展路径（被追问时先写哪几行）：**先写：boardNext 取批后按 batch 的 group 调 notificationService.notifyBoarding(flightId, group)；BoardingService 加 flightId 字段。
-- **与核心代码的接点：**接点：BoardingService 构造注入 NotificationService 与 flightId；多航班由上层 Map<flightId, BoardingService> 管理。
+- **核心不变量 / 并发 / 一致性**：通知按航班+组别精准广播不串航班；每航班状态隔离；叫号与通知顺序一致（先叫后播）。
+- **扩展路径（被追问时先写哪几行）**：先写：boardNext 取批后按 batch 的 group 调 notificationService.notifyBoarding(flightId, group)；BoardingService 加 flightId 字段。
+- **与核心代码的接点**：接点：BoardingService 构造注入 NotificationService 与 flightId；多航班由上层 Map<flightId, BoardingService> 管理。
 
 ### 4. 改签乘客的重新入队
 
-**Talk track（30–60 秒，照着说）：**“A rebooked passenger joining a new flight keeps their original group but gets a new check-in sequence on that flight, so they do not jump ahead of passengers who checked in earlier there. If they were already marked no-show on the old flight, that status stays with the old flight's record. The modeling point is that boarding state belongs to the passenger-flight pair, not to the passenger alone.”
+**Talk track（30–60 秒，照着说）**：“A rebooked passenger joining a new flight keeps their original group but gets a new check-in sequence on that flight, so they do not jump ahead of passengers who checked in earlier there. If they were already marked no-show on the old flight, that status stays with the old flight's record. The modeling point is that boarding state belongs to the passenger-flight pair, not to the passenger alone.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -298,9 +298,9 @@ void rebookTo(BoardingService newFlight, Passenger p, int newCheckInSeq);
 // 新航班新序号，组别保留，旧航班 NO_SHOW 记录保留
 ```
 
-- **核心不变量 / 并发 / 一致性：**改签在新航班按新序号排队不插队；旧航班状态记录不被覆盖；同一乘客同时只在一个航班队列中。
-- **扩展路径（被追问时先写哪几行）：**先写 rebookTo：new Passenger(p.id, p.name, p.group, newCheckInSeq) 后 newFlight.checkIn(...)，旧航班 byId 记录保留。
-- **与核心代码的接点：**接点：上层协调两个 BoardingService 实例；checkIn 入口不变。
+- **核心不变量 / 并发 / 一致性**：改签在新航班按新序号排队不插队；旧航班状态记录不被覆盖；同一乘客同时只在一个航班队列中。
+- **扩展路径（被追问时先写哪几行）**：先写 rebookTo：new Passenger(p.id, p.name, p.group, newCheckInSeq) 后 newFlight.checkIn(...)，旧航班 byId 记录保留。
+- **与核心代码的接点**：接点：上层协调两个 BoardingService 实例；checkIn 入口不变。
 
 ## Dry run
 

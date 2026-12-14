@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：规则建模
 - **核心 Java 源码**：[`src/Blackjack.java`](../src/Blackjack.java)
 
-> **这题的灵魂：**A 的 11/1 双值处理是全题核心：Hand.value 先按 11 算，爆牌逐个降级；determineWinner 单独定胜负
+> **这题的灵魂**：A 的 11/1 双值处理是全题核心：Hand.value 先按 11 算，爆牌逐个降级；determineWinner 单独定胜负
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 要不要下注、双倍、分牌？
 - 几个玩家对一个庄家？
 
-**默认假设（问不到就按这个走）：**牌序可注入（测试用固定牌序）；庄家硬软 17 一律停；下注/分牌只讲不写；单玩家。
+**默认假设（问不到就按这个走）**：牌序可注入（测试用固定牌序）；庄家硬软 17 一律停；下注/分牌只讲不写；单玩家。
 
 ## 核心 API
 
@@ -46,7 +46,7 @@ classDiagram
         DIAMONDS
         CLUBS
     }
-    cssClass Suit write
+    cssClass "Suit" write
     %% Card：真写
     class Card {
         suit
@@ -54,7 +54,7 @@ classDiagram
         isAce()
         baseValue()
     }
-    cssClass Card write
+    cssClass "Card" write
     %% Hand：真写
     class Hand {
         cards
@@ -62,33 +62,33 @@ classDiagram
         isBust()
         isBlackjack()
     }
-    cssClass Hand write
+    cssClass "Hand" write
     %% Deck：真写
     class Deck {
         cards
         deal()
         isEmpty()
     }
-    cssClass Deck write
+    cssClass "Deck" write
     %% BlackjackGame：真写
     class BlackjackGame {
         playRound(deck, standAt)
         determineWinner(player, dealer)
     }
-    cssClass BlackjackGame write
+    cssClass "BlackjackGame" write
     %% Player：只讲不写
     class Player {
         id
         chips
         bet
     }
-    cssClass Player talk
+    cssClass "Player" talk
     %% BettingRound：只讲不写
     class BettingRound {
         placeBet()
         settle()
     }
-    cssClass BettingRound talk
+    cssClass "BettingRound" talk
     Deck "1" *-- "52" Card : 组合，一副牌 52 张
     Hand "1" o-- "2..*" Card : 聚合，一手牌引用多张牌
     BlackjackGame "1" ..> "1" Deck : 依赖，从注入的牌序发牌
@@ -263,7 +263,7 @@ public class Blackjack {
 
 ### 1. 软 17 规则开关（庄家 A+6 是否补牌）
 
-**Talk track（30–60 秒，照着说）：**“Soft seventeen, ace plus six, is a house rule that varies by casino: some dealers stand, some hit. To support both, Hand needs to expose whether its value is soft, meaning an ace is currently counted as eleven. The dealer's loop then becomes hit while value is below seventeen, or value equals seventeen and soft and the rule says hit. It is a one-line policy change once isSoft exists, which is why I would add that query to Hand.”
+**Talk track（30–60 秒，照着说）**：“Soft seventeen, ace plus six, is a house rule that varies by casino: some dealers stand, some hit. To support both, Hand needs to expose whether its value is soft, meaning an ace is currently counted as eleven. The dealer's loop then becomes hit while value is below seventeen, or value equals seventeen and soft and the rule says hit. It is a one-line policy change once isSoft exists, which is why I would add that query to Hand.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -272,13 +272,13 @@ boolean isSoft();
 // 庄家补牌条件：value()<17 || (hitSoft17 && value()==17 && isSoft())
 ```
 
-- **核心不变量 / 并发 / 一致性：**软点数判定与 value() 同源（A 按 11 且不爆）；规则开关只影响庄家补牌条件；玩家停手线不受影响。
-- **扩展路径（被追问时先写哪几行）：**先写 Hand.isSoft：含 A 且按 11 算不爆返回 true；playRound 庄家循环条件加 hitSoft17 开关。
-- **与核心代码的接点：**接点：BlackjackGame.playRound 的庄家补牌 while 条件；Hand 新增 isSoft 查询。
+- **核心不变量 / 并发 / 一致性**：软点数判定与 value() 同源（A 按 11 且不爆）；规则开关只影响庄家补牌条件；玩家停手线不受影响。
+- **扩展路径（被追问时先写哪几行）**：先写 Hand.isSoft：含 A 且按 11 算不爆返回 true；playRound 庄家循环条件加 hitSoft17 开关。
+- **与核心代码的接点**：接点：BlackjackGame.playRound 的庄家补牌 while 条件；Hand 新增 isSoft 查询。
 
 ### 2. 下注、保险、双倍（Double）、分牌（Split）的状态扩展
 
-**Talk track（30–60 秒，照着说）：**“Betting features turn the round into a small state machine per player: place bet, optionally insurance when the dealer shows an ace, then hit, stand, double down for exactly one more card, or split a pair into two hands. Each action is legal only in certain states, which is the same lesson as the vending machine. Settlement then compares each hand against the dealer and pays out by the bet attached to that hand.”
+**Talk track（30–60 秒，照着说）**：“Betting features turn the round into a small state machine per player: place bet, optionally insurance when the dealer shows an ace, then hit, stand, double down for exactly one more card, or split a pair into two hands. Each action is legal only in certain states, which is the same lesson as the vending machine. Settlement then compares each hand against the dealer and pays out by the bet attached to that hand.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -288,13 +288,13 @@ void doubleDown(String playerId);
 void split(String playerId);
 ```
 
-- **核心不变量 / 并发 / 一致性：**每个动作有合法状态窗口（Double/Split 只在首两张）；分牌后两手独立结算；下注金额随手走不能串账。
-- **扩展路径（被追问时先写哪几行）：**先写 Player（id/chips/bet）与 BettingRound.placeBet/settle 骨架；split 把 Hand 列表化，每手独立停手线。
-- **与核心代码的接点：**接点：BlackjackGame.playRound 前接 placeBet、后接 settle；Hand 本身不改，Game 编排改循环。
+- **核心不变量 / 并发 / 一致性**：每个动作有合法状态窗口（Double/Split 只在首两张）；分牌后两手独立结算；下注金额随手走不能串账。
+- **扩展路径（被追问时先写哪几行）**：先写 Player（id/chips/bet）与 BettingRound.placeBet/settle 骨架；split 把 Hand 列表化，每手独立停手线。
+- **与核心代码的接点**：接点：BlackjackGame.playRound 前接 placeBet、后接 settle；Hand 本身不改，Game 编排改循环。
 
 ### 3. 多副牌靴 + 洗牌阈值 + 算牌检测只提一句
 
-**Talk track（30–60 秒，照着说）：**“Casinos deal from a shoe of several decks and reshuffle after a penetration threshold, so the remaining composition is not fully predictable. Modeling that is easy: Deck holds multiple decks and exposes cards remaining, and the game reshuffles below a threshold. Card counting detection is a surveillance concern, not game logic; I would name it and move on rather than design it in a coding round.”
+**Talk track（30–60 秒，照着说）**：“Casinos deal from a shoe of several decks and reshuffle after a penetration threshold, so the remaining composition is not fully predictable. Modeling that is easy: Deck holds multiple decks and exposes cards remaining, and the game reshuffles below a threshold. Card counting detection is a surveillance concern, not game logic; I would name it and move on rather than design it in a coding round.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -302,13 +302,13 @@ void split(String playerId);
 class Shoe extends Deck { int cardsRemaining(); boolean needsShuffle(); }
 ```
 
-- **核心不变量 / 并发 / 一致性：**牌靴剩余低于阈值才洗牌且只在局间洗；发牌顺序随机性与可测注入并存（测试注入固定序）；算牌检测不进游戏逻辑。
-- **扩展路径（被追问时先写哪几行）：**先写 Shoe 构造时装入 N 副牌并洗牌，needsShuffle 返回 remaining < threshold；playRound 开头检查并重洗。
-- **与核心代码的接点：**接点：Deck 注入点不变，生产传 Shoe、测试传固定牌序 Deck；BlackjackGame 不感知区别。
+- **核心不变量 / 并发 / 一致性**：牌靴剩余低于阈值才洗牌且只在局间洗；发牌顺序随机性与可测注入并存（测试注入固定序）；算牌检测不进游戏逻辑。
+- **扩展路径（被追问时先写哪几行）**：先写 Shoe 构造时装入 N 副牌并洗牌，needsShuffle 返回 remaining < threshold；playRound 开头检查并重洗。
+- **与核心代码的接点**：接点：Deck 注入点不变，生产传 Shoe、测试传固定牌序 Deck；BlackjackGame 不感知区别。
 
 ### 4. 多玩家座位轮转
 
-**Talk track（30–60 秒，照着说）：**“Multiple players add seat order: cards are dealt in rotation, each player acts in turn until they stand or bust, then the dealer plays once against all remaining hands. The state to track is whose turn it is and each hand's status. The clean model is a list of player hands plus a current-seat index, with the round advancing seat by seat; Hand and Deck stay exactly as they are.”
+**Talk track（30–60 秒，照着说）**：“Multiple players add seat order: cards are dealt in rotation, each player acts in turn until they stand or bust, then the dealer plays once against all remaining hands. The state to track is whose turn it is and each hand's status. The clean model is a list of player hands plus a current-seat index, with the round advancing seat by seat; Hand and Deck stay exactly as they are.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -317,9 +317,9 @@ class Seat { Player player; Hand hand; boolean done; }
 void playRound(Deck deck, List<Seat> seats);
 ```
 
-- **核心不变量 / 并发 / 一致性：**行动顺序严格按座位轮转；爆牌/停手后跳过该座；庄家最后统一结算所有未爆手牌。
-- **扩展路径（被追问时先写哪几行）：**先写 Seat 列表与轮转循环：for seat in seats 玩家补牌到停手线，再庄家补 17，最后逐座比大小。
-- **与核心代码的接点：**接点：BlackjackGame.playRound 签名从单玩家停手线改为 List<Seat>；Hand/Deck 复用不变。
+- **核心不变量 / 并发 / 一致性**：行动顺序严格按座位轮转；爆牌/停手后跳过该座；庄家最后统一结算所有未爆手牌。
+- **扩展路径（被追问时先写哪几行）**：先写 Seat 列表与轮转循环：for seat in seats 玩家补牌到停手线，再庄家补 17，最后逐座比大小。
+- **与核心代码的接点**：接点：BlackjackGame.playRound 签名从单玩家停手线改为 List<Seat>；Hand/Deck 复用不变。
 
 ## Dry run
 

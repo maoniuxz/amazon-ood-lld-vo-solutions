@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：State
 - **核心 Java 源码**：[`src/Vending.java`](../src/Vending.java)
 
-> **这题的灵魂：**合法操作取决于状态：没投币不能选货。Product 是实体，canDispense/calculateChange 把出货判断收在一处
+> **这题的灵魂**：合法操作取决于状态：没投币不能选货。Product 是实体，canDispense/calculateChange 把出货判断收在一处
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 投币后能不能退款？
 - 要不要支持刷卡/扫码？
 
-**默认假设（问不到就按这个走）：**只收硬币、余额制；格口编号选货；可退款；支付渠道只讲不写。
+**默认假设（问不到就按这个走）**：只收硬币、余额制；格口编号选货；可退款；支付渠道只讲不写。
 
 ## 核心 API
 
@@ -44,19 +44,19 @@ classDiagram
         insertCoin()
         select()
     }
-    cssClass MachineState write
+    cssClass "MachineState" write
     %% IdleState：真写
     class IdleState {
         insertCoin()
         select()
     }
-    cssClass IdleState write
+    cssClass "IdleState" write
     %% HasMoneyState：真写
     class HasMoneyState {
         insertCoin()
         select()
     }
-    cssClass HasMoneyState write
+    cssClass "HasMoneyState" write
     %% Product：真写
     class Product {
         code
@@ -65,7 +65,7 @@ classDiagram
         stock
         isInStock()
     }
-    cssClass Product write
+    cssClass "Product" write
     %% VendingMachine：真写
     class VendingMachine {
         state
@@ -74,18 +74,18 @@ classDiagram
         canDispense(p)
         calculateChange(p)
     }
-    cssClass VendingMachine write
+    cssClass "VendingMachine" write
     %% CoinChanger：只讲不写
     class CoinChanger {
         planChange(amount)
     }
-    cssClass CoinChanger talk
+    cssClass "CoinChanger" talk
     %% CardPaymentState：只讲不写
     class CardPaymentState {
         insertCoin()
         select()
     }
-    cssClass CardPaymentState talk
+    cssClass "CardPaymentState" talk
     VendingMachine "1" *-- "1" MachineState : 组合，持有当前状态对象
     MachineState "1" <|.. "1" IdleState : 实现，实现状态接口
     MachineState "1" <|.. "1" HasMoneyState : 实现，实现状态接口
@@ -255,7 +255,7 @@ public class Vending {
 
 ### 1. 找零的硬币组合规划（机器里硬币库存不足时拒收大额）
 
-**Talk track（30–60 秒，照着说）：**“Change-making is a planning problem: before dispensing, I check whether the coin inventory can form the exact change, using a greedy pass over denominations or a small DP when denominations are non-standard. If it cannot, the machine refuses the sale and asks for exact payment instead of swallowing money. Only after the plan succeeds do I dispense, deduct stock, and pay out the planned coins as one atomic step.”
+**Talk track（30–60 秒，照着说）**：“Change-making is a planning problem: before dispensing, I check whether the coin inventory can form the exact change, using a greedy pass over denominations or a small DP when denominations are non-standard. If it cannot, the machine refuses the sale and asks for exact payment instead of swallowing money. Only after the plan succeeds do I dispense, deduct stock, and pay out the planned coins as one atomic step.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -264,13 +264,13 @@ Optional<Map<Integer,Integer>> planChange(int amountCents);
 void commitChange(Map<Integer,Integer> plan);
 ```
 
-- **核心不变量 / 并发 / 一致性：**出货前先规划找零，规划不出整单拒绝；出货、扣库存、找零三者原子；硬币库存扣减与规划一致不能超扣。
-- **扩展路径（被追问时先写哪几行）：**先写 planChange：面额从大到小贪心取 min(需要, 库存)，余数归零才返回计划；HasMoneyState.select 先 plan 再 commit。
-- **与核心代码的接点：**接点：HasMoneyState.select 在出货前调 CoinChanger.planChange(balance - price)；VendingMachine 持有 CoinChanger。
+- **核心不变量 / 并发 / 一致性**：出货前先规划找零，规划不出整单拒绝；出货、扣库存、找零三者原子；硬币库存扣减与规划一致不能超扣。
+- **扩展路径（被追问时先写哪几行）**：先写 planChange：面额从大到小贪心取 min(需要, 库存)，余数归零才返回计划；HasMoneyState.select 先 plan 再 commit。
+- **与核心代码的接点**：接点：HasMoneyState.select 在出货前调 CoinChanger.planChange(balance - price)；VendingMachine 持有 CoinChanger。
 
 ### 2. 刷卡/扫码：新增支付状态，不改已有状态
 
-**Talk track（30–60 秒，照着说）：**“Card or QR payment is exactly what the State pattern is for: I add a CardPaymentState that implements the same MachineState interface. In that state, insertCoin is rejected, select triggers an authorization call, and success dispenses while failure returns to idle with no charge. IdleState and HasMoneyState do not change at all, which is the payoff of putting state-specific legality inside state classes.”
+**Talk track（30–60 秒，照着说）**：“Card or QR payment is exactly what the State pattern is for: I add a CardPaymentState that implements the same MachineState interface. In that state, insertCoin is rejected, select triggers an authorization call, and success dispenses while failure returns to idle with no charge. IdleState and HasMoneyState do not change at all, which is the payoff of putting state-specific legality inside state classes.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -280,13 +280,13 @@ class CardPaymentState implements MachineState {
 }
 ```
 
-- **核心不变量 / 并发 / 一致性：**每个状态只允许自己的合法动作；支付授权失败不扣款不出货；状态转移只发生在状态类内部或 Context 的明确入口。
-- **扩展路径（被追问时先写哪几行）：**先写 CardPaymentState 骨架：insertCoin 抛错，select 调 payment.authorize(price)，成功出货并回 IdleState。
-- **与核心代码的接点：**接点：VendingMachine 新增 startCardPayment() 把 state 切到 CardPaymentState；MachineState 接口不变。
+- **核心不变量 / 并发 / 一致性**：每个状态只允许自己的合法动作；支付授权失败不扣款不出货；状态转移只发生在状态类内部或 Context 的明确入口。
+- **扩展路径（被追问时先写哪几行）**：先写 CardPaymentState 骨架：insertCoin 抛错，select 调 payment.authorize(price)，成功出货并回 IdleState。
+- **与核心代码的接点**：接点：VendingMachine 新增 startCardPayment() 把 state 切到 CardPaymentState；MachineState 接口不变。
 
 ### 3. 缺货补货告警与销售统计
 
-**Talk track（30–60 秒，照着说）：**“Operations need visibility: when an item's stock drops to a threshold after a sale, the machine emits a low-stock alert, and every successful sale appends a record for sales statistics. I would keep this out of the state classes: the machine publishes a sale event, and separate listeners handle alerting and reporting. That way the vending logic does not grow reporting code, and alerts can be tested by listening for events.”
+**Talk track（30–60 秒，照着说）**：“Operations need visibility: when an item's stock drops to a threshold after a sale, the machine emits a low-stock alert, and every successful sale appends a record for sales statistics. I would keep this out of the state classes: the machine publishes a sale event, and separate listeners handle alerting and reporting. That way the vending logic does not grow reporting code, and alerts can be tested by listening for events.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -295,13 +295,13 @@ void onSale(String code, int priceCents, int stockLeft);
 void onLowStock(String code, int stockLeft);
 ```
 
-- **核心不变量 / 并发 / 一致性：**告警/统计是旁路观察者，不能影响出货成败；统计以成功出货为准记账；低水位告警防重复刷屏（跨过阈值才发一次）。
-- **扩展路径（被追问时先写哪几行）：**先写 SaleListener 接口，VendingMachine 出货成功后遍历 listeners.onSale；stock<=threshold 时再发 onLowStock。
-- **与核心代码的接点：**接点：HasMoneyState.select 出货后经 VendingMachine.notifySale(code) 广播；状态类不直接依赖告警实现。
+- **核心不变量 / 并发 / 一致性**：告警/统计是旁路观察者，不能影响出货成败；统计以成功出货为准记账；低水位告警防重复刷屏（跨过阈值才发一次）。
+- **扩展路径（被追问时先写哪几行）**：先写 SaleListener 接口，VendingMachine 出货成功后遍历 listeners.onSale；stock<=threshold 时再发 onLowStock。
+- **与核心代码的接点**：接点：HasMoneyState.select 出货后经 VendingMachine.notifySale(code) 广播；状态类不直接依赖告警实现。
 
 ### 4. 卡货故障的退款补偿流程
 
-**Talk track（30–60 秒，照着说）：**“If the motor fails and the item does not drop, the customer has paid but received nothing, so the machine must compensate: refund the full balance, restore the stock count, and mark that slot out of service until serviced. Detection can be a drop sensor or a timeout. The invariant I would state out loud is that money and goods move together: either both happen, or the customer is made whole automatically.”
+**Talk track（30–60 秒，照着说）**：“If the motor fails and the item does not drop, the customer has paid but received nothing, so the machine must compensate: refund the full balance, restore the stock count, and mark that slot out of service until serviced. Detection can be a drop sensor or a timeout. The invariant I would state out loud is that money and goods move together: either both happen, or the customer is made whole automatically.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -310,9 +310,9 @@ void onDispenseFailed(String code);
 int refundAll();
 ```
 
-- **核心不变量 / 并发 / 一致性：**卡货必全额退款且恢复库存；故障格口下线不再售卖；退款与状态回 Idle 原子完成，不能卡在 HasMoneyState。
-- **扩展路径（被追问时先写哪几行）：**先写 onDispenseFailed：stock++、refundAll 返回 balance 并清零、slot 标记故障、state 回 IdleState。
-- **与核心代码的接点：**接点：HasMoneyState.select 出货后查传感器结果，失败走 onDispenseFailed；Product 加 boolean faulty。
+- **核心不变量 / 并发 / 一致性**：卡货必全额退款且恢复库存；故障格口下线不再售卖；退款与状态回 Idle 原子完成，不能卡在 HasMoneyState。
+- **扩展路径（被追问时先写哪几行）**：先写 onDispenseFailed：stock++、refundAll 返回 balance 并清零、slot 标记故障、state 回 IdleState。
+- **与核心代码的接点**：接点：HasMoneyState.select 出货后查传感器结果，失败走 onDispenseFailed；Product 加 boolean faulty。
 
 ## Dry run
 

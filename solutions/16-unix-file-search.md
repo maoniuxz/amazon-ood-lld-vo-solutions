@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：Composite
 - **核心 Java 源码**：[`src/FileSearch.java`](../src/FileSearch.java)
 
-> **这题的灵魂：**条件即对象：每个条件一个 Criteria 类，And/OrCriteria 把条件组合成树（Composite 落在条件侧）
+> **这题的灵魂**：条件即对象：每个条件一个 Criteria 类，And/OrCriteria 把条件组合成树（Composite 落在条件侧）
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 目录本身算不算命中？要不要跟随软链接？
 - 文件系统是真实磁盘还是内存树？
 
-**默认假设（问不到就按这个走）：**内存树；条件 AND 组合；只命中文件不命中目录；软链接只讲不写。
+**默认假设（问不到就按这个走）**：内存树；条件 AND 组合；只命中文件不命中目录；软链接只讲不写。
 
 ## 核心 API
 
@@ -45,50 +45,50 @@ classDiagram
         children
         isFile()
     }
-    cssClass FileNode write
+    cssClass "FileNode" write
     %% SearchCriteria：真写
     class SearchCriteria {
         <<interface>>
         matches(node)
     }
-    cssClass SearchCriteria write
+    cssClass "SearchCriteria" write
     %% NameCriteria：真写
     class NameCriteria {
         matches()
     }
-    cssClass NameCriteria write
+    cssClass "NameCriteria" write
     %% MinSizeCriteria：真写
     class MinSizeCriteria {
         matches()
     }
-    cssClass MinSizeCriteria write
+    cssClass "MinSizeCriteria" write
     %% ExtensionCriteria：真写
     class ExtensionCriteria {
         matches()
     }
-    cssClass ExtensionCriteria write
+    cssClass "ExtensionCriteria" write
     %% AndCriteria：真写
     class AndCriteria {
         parts
         matches()
     }
-    cssClass AndCriteria write
+    cssClass "AndCriteria" write
     %% OrCriteria：真写
     class OrCriteria {
         parts
         matches(node)
     }
-    cssClass OrCriteria write
+    cssClass "OrCriteria" write
     %% FileSearcher：真写
     class FileSearcher {
         search(root, criteria)
     }
-    cssClass FileSearcher write
+    cssClass "FileSearcher" write
     %% NotCriteria：只讲不写
     class NotCriteria {
         matches()
     }
-    cssClass NotCriteria talk
+    cssClass "NotCriteria" talk
     FileNode "1" *-- "0..*" FileNode : 组合，目录持有子节点（自关联）
     SearchCriteria "1" <|.. "1" NameCriteria : 实现，实现条件接口
     SearchCriteria "1" <|.. "1" MinSizeCriteria : 实现，实现条件接口
@@ -273,7 +273,7 @@ public class FileSearch {
 
 ### 1. NotCriteria 同样再加一个类（OrCriteria 已真写）
 
-**Talk track（30–60 秒，照着说）：**“NOT is the same Composite move as AND and OR, which are already in the core code: it implements SearchCriteria and wraps a single child criterion, negating its result. Because the searcher only knows the interface, expressions like name contains report AND NOT extension tmp compose freely. The design point to say out loud is that boolean algebra over criteria costs one small class per operator and zero changes to traversal.”
+**Talk track（30–60 秒，照着说）**：“NOT is the same Composite move as AND and OR, which are already in the core code: it implements SearchCriteria and wraps a single child criterion, negating its result. Because the searcher only knows the interface, expressions like name contains report AND NOT extension tmp compose freely. The design point to say out loud is that boolean algebra over criteria costs one small class per operator and zero changes to traversal.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -282,13 +282,13 @@ class NotCriteria implements SearchCriteria { public boolean matches(FileNode n)
 class NotCriteria implements SearchCriteria { public boolean matches(FileNode n) { return !child.matches(n); } }
 ```
 
-- **核心不变量 / 并发 / 一致性：**组合条件与叶子同接口可任意嵌套；NOT 只包一个子条件；短路求值（OR 首真即返、AND 首假即返）。
-- **扩展路径（被追问时先写哪几行）：**OrCriteria 已真写；先写 NotCriteria 存单个 child 取反，构造方式与 And/OrCriteria 对齐。
-- **与核心代码的接点：**接点：调用方组装条件树时 new NotCriteria(child)；FileSearcher.search 签名不变。
+- **核心不变量 / 并发 / 一致性**：组合条件与叶子同接口可任意嵌套；NOT 只包一个子条件；短路求值（OR 首真即返、AND 首假即返）。
+- **扩展路径（被追问时先写哪几行）**：OrCriteria 已真写；先写 NotCriteria 存单个 child 取反，构造方式与 And/OrCriteria 对齐。
+- **与核心代码的接点**：接点：调用方组装条件树时 new NotCriteria(child)；FileSearcher.search 签名不变。
 
 ### 2. 真实磁盘实现：java.nio.file.Files.walk 替换内存树
 
-**Talk track（30–60 秒，照着说）：**“Against a real disk, the in-memory FileNode tree becomes a stream from Files.walk, and each Path is adapted to the same attributes the criteria read: name, size, extension, is-directory. The criteria and composition logic do not change at all; only the traversal source changes. I would also handle IOException per entry, skipping unreadable directories instead of failing the whole search, which is how find behaves.”
+**Talk track（30–60 秒，照着说）**：“Against a real disk, the in-memory FileNode tree becomes a stream from Files.walk, and each Path is adapted to the same attributes the criteria read: name, size, extension, is-directory. The criteria and composition logic do not change at all; only the traversal source changes. I would also handle IOException per entry, skipping unreadable directories instead of failing the whole search, which is how find behaves.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -297,13 +297,13 @@ Stream<Path> walk(Path root);
 boolean matchesPath(SearchCriteria c, Path p);
 ```
 
-- **核心不变量 / 并发 / 一致性：**条件逻辑与遍历来源解耦；单个目录读失败跳过不中断全搜索；流必须关闭（try-with-resources）。
-- **扩展路径（被追问时先写哪几行）：**先写 searchOnDisk：try (Stream<Path> s = Files.walk(root)) 过滤 criteria 适配判断后收集路径字符串。
-- **与核心代码的接点：**接点：FileSearcher 新增 searchOnDisk(Path, SearchCriteria)；SearchCriteria 接口可加 Path 适配层或把 Path 转 FileNode。
+- **核心不变量 / 并发 / 一致性**：条件逻辑与遍历来源解耦；单个目录读失败跳过不中断全搜索；流必须关闭（try-with-resources）。
+- **扩展路径（被追问时先写哪几行）**：先写 searchOnDisk：try (Stream<Path> s = Files.walk(root)) 过滤 criteria 适配判断后收集路径字符串。
+- **与核心代码的接点**：接点：FileSearcher 新增 searchOnDisk(Path, SearchCriteria)；SearchCriteria 接口可加 Path 适配层或把 Path 转 FileNode。
 
 ### 3. 软链接环路检测（visited inode 集合）
 
-**Talk track（30–60 秒，照着说）：**“Symbolic links can create cycles: a directory linking to its own ancestor makes naive recursion infinite. The defense is tracking visited real paths or file keys, inode identity, and skipping directories already seen. Files.walk does not follow links by default, which is the safe default; if following is required, the visited set is mandatory. I would state the default explicitly because it is a correctness and security boundary.”
+**Talk track（30–60 秒，照着说）**：“Symbolic links can create cycles: a directory linking to its own ancestor makes naive recursion infinite. The defense is tracking visited real paths or file keys, inode identity, and skipping directories already seen. Files.walk does not follow links by default, which is the safe default; if following is required, the visited set is mandatory. I would state the default explicitly because it is a correctness and security boundary.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -312,13 +312,13 @@ Set<Object> visitedFileKeys = new HashSet<>();
 // 入目录前：if (!visited.add(fileKey)) skip;
 ```
 
-- **核心不变量 / 并发 / 一致性：**每个真实目录最多遍历一次；默认不跟随软链接；跟随模式必须带 visited 防环。
-- **扩展路径（被追问时先写哪几行）：**先写 walk 改造：递归进子目录前用 node 的 realPath/fileKey 查 visited，已在集合则跳过。
-- **与核心代码的接点：**接点：FileSearcher.walk 增加 visited 参数；FileNode 需带 realPath 或 fileKey 字段（真实磁盘版由 Path 提供）。
+- **核心不变量 / 并发 / 一致性**：每个真实目录最多遍历一次；默认不跟随软链接；跟随模式必须带 visited 防环。
+- **扩展路径（被追问时先写哪几行）**：先写 walk 改造：递归进子目录前用 node 的 realPath/fileKey 查 visited，已在集合则跳过。
+- **与核心代码的接点**：接点：FileSearcher.walk 增加 visited 参数；FileNode 需带 realPath 或 fileKey 字段（真实磁盘版由 Path 提供）。
 
 ### 4. 大目录并行遍历与结果流式返回
 
-**Talk track（30–60 秒，照着说）：**“For huge trees, collecting all results before returning wastes memory and latency. I would stream results through a consumer or iterator so callers see matches as they are found, and parallelize traversal with a work-stealing pool over subdirectories when the tree is wide. The trade-off is ordering: parallel results arrive unordered, so if sorted output matters, collect and sort, or accept the cost explicitly.”
+**Talk track（30–60 秒，照着说）**：“For huge trees, collecting all results before returning wastes memory and latency. I would stream results through a consumer or iterator so callers see matches as they are found, and parallelize traversal with a work-stealing pool over subdirectories when the tree is wide. The trade-off is ordering: parallel results arrive unordered, so if sorted output matters, collect and sort, or accept the cost explicitly.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -327,9 +327,9 @@ void searchStreaming(FileNode root, SearchCriteria c, Consumer<String> onMatch);
 // 并行版：ForkJoinPool 按子目录拆任务
 ```
 
-- **核心不变量 / 并发 / 一致性：**流式返回不囤积全部结果；并行遍历结果无序要明说；回调异常不能拖垮遍历线程池。
-- **扩展路径（被追问时先写哪几行）：**先写 searchStreaming：walk 命中即 onMatch.accept(path) 不建列表；并行版把子目录提交 ForkJoinTask 递归。
-- **与核心代码的接点：**接点：FileSearcher.search 保留收集版，新增流式版共用 walk 核心；criteria 判断不变。
+- **核心不变量 / 并发 / 一致性**：流式返回不囤积全部结果；并行遍历结果无序要明说；回调异常不能拖垮遍历线程池。
+- **扩展路径（被追问时先写哪几行）**：先写 searchStreaming：walk 命中即 onMatch.accept(path) 不建列表；并行版把子目录提交 ForkJoinTask 递归。
+- **与核心代码的接点**：接点：FileSearcher.search 保留收集版，新增流式版共用 walk 核心；criteria 判断不变。
 
 ## Dry run
 

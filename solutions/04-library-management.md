@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：集合不变量
 - **核心 Java 源码**：[`src/Library.java`](../src/Library.java)
 
-> **这题的灵魂：**Book（书目）、BookCopy（副本）、Member（会员）三者分开；canBorrow/isAvailable/calculateFine 各归其位
+> **这题的灵魂**：Book（书目）、BookCopy（副本）、Member（会员）三者分开；canBorrow/isAvailable/calculateFine 各归其位
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 逾期罚款怎么算？
 - 要不要预约/续借？
 
-**默认假设（问不到就按这个走）：**多副本、借还针对副本；上限 5 本；借期 14 天；逾期每天 25 分。
+**默认假设（问不到就按这个走）**：多副本、借还针对副本；上限 5 本；借期 14 天；逾期每天 25 分。
 
 ## 核心 API
 
@@ -43,7 +43,7 @@ classDiagram
         title
         author
     }
-    cssClass Book write
+    cssClass "Book" write
     %% BookCopy：真写
     class BookCopy {
         copyId
@@ -53,34 +53,34 @@ classDiagram
         isAvailable()
         isOverdue(now)
     }
-    cssClass BookCopy write
+    cssClass "BookCopy" write
     %% Member：真写
     class Member {
         id
         loanCount
         canBorrow()
     }
-    cssClass Member write
+    cssClass "Member" write
     %% LibraryService：真写
     class LibraryService {
         borrow(title, member, now)
         returnCopy(copyId, now)
         calculateFine(copy, now)
     }
-    cssClass LibraryService write
+    cssClass "LibraryService" write
     %% ReservationQueue：只讲不写
     class ReservationQueue {
         enqueue()
         pollNext(title)
     }
-    cssClass ReservationQueue talk
+    cssClass "ReservationQueue" talk
     %% FineRecord：只讲不写
     class FineRecord {
         memberId
         amount
         paid
     }
-    cssClass FineRecord talk
+    cssClass "FineRecord" talk
     LibraryService "1" *-- "1..*" BookCopy : 组合，馆藏全部副本
     LibraryService "1" ..> "1" Member : 依赖，借书时查 canBorrow
     LibraryService "1" ..> "1" ReservationQueue : 依赖，无副本时入队预约（只讲）
@@ -254,7 +254,7 @@ public class Library {
 
 ### 1. 预约队列：书被借光时排队，到书通知队首
 
-**Talk track（30–60 秒，照着说）：**“When every copy is on loan, borrow enqueues the member on a per-title waiting queue instead of just failing. The interesting moment is return: before the copy goes back on the shelf, I check the queue, and if someone is waiting the copy becomes held for the head of the queue with a pickup deadline, and we notify them. That ordering, queue first, shelf second, is what makes reservations fair.”
+**Talk track（30–60 秒，照着说）**：“When every copy is on loan, borrow enqueues the member on a per-title waiting queue instead of just failing. The interesting moment is return: before the copy goes back on the shelf, I check the queue, and if someone is waiting the copy becomes held for the head of the queue with a pickup deadline, and we notify them. That ordering, queue first, shelf second, is what makes reservations fair.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -263,13 +263,13 @@ int reserve(String title, String memberId);
 // 返回排队位置；还书时优先转给队首
 ```
 
-- **核心不变量 / 并发 / 一致性：**还书先满足队列再上架；队首预留带过期，过期自动转下一位；同一会员同书不能重复排队。
-- **扩展路径（被追问时先写哪几行）：**先写 Map<String, Deque<String>> waitQueues，reserve 入队；returnCopy 末尾查队列，有人则把副本 borrowedBy 预留给队首。
-- **与核心代码的接点：**接点：LibraryService.borrow 无副本分支改为入队（或新增 reserve）；returnCopy 释放后接递补逻辑。
+- **核心不变量 / 并发 / 一致性**：还书先满足队列再上架；队首预留带过期，过期自动转下一位；同一会员同书不能重复排队。
+- **扩展路径（被追问时先写哪几行）**：先写 Map<String, Deque<String>> waitQueues，reserve 入队；returnCopy 末尾查队列，有人则把副本 borrowedBy 预留给队首。
+- **与核心代码的接点**：接点：LibraryService.borrow 无副本分支改为入队（或新增 reserve）；returnCopy 释放后接递补逻辑。
 
 ### 2. 续借规则（无预约时可续一次）
 
-**Talk track（30–60 秒，照着说）：**“Renewal extends the due date, but only if nobody is waiting for that title and the loan has not already been renewed. Those two guards are the whole feature: without the queue check, one member can starve the waiting list forever. I would also cap renewals at one and compute the new due date from today, not from the old due date, so renewing early is not punished.”
+**Talk track（30–60 秒，照着说）**：“Renewal extends the due date, but only if nobody is waiting for that title and the loan has not already been renewed. Those two guards are the whole feature: without the queue check, one member can starve the waiting list forever. I would also cap renewals at one and compute the new due date from today, not from the old due date, so renewing early is not punished.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -278,13 +278,13 @@ long renew(String copyId, String memberId, long now);
 // 返回新到期时间；有预约或已续过则抛异常
 ```
 
-- **核心不变量 / 并发 / 一致性：**有预约队列时不可续；每笔借阅最多续一次；只能借阅本人续；新到期日从续借日起算。
-- **扩展路径（被追问时先写哪几行）：**先写 renew 骨架：查副本与借阅人 → 查 waitQueues 为空 → 查 renewed 标记 → dueMillis = now + LOAN_DAYS。
-- **与核心代码的接点：**接点：BookCopy 加 boolean renewed，borrow 时重置；LibraryService 新增 renew，与 returnCopy 共用副本查找。
+- **核心不变量 / 并发 / 一致性**：有预约队列时不可续；每笔借阅最多续一次；只能借阅本人续；新到期日从续借日起算。
+- **扩展路径（被追问时先写哪几行）**：先写 renew 骨架：查副本与借阅人 → 查 waitQueues 为空 → 查 renewed 标记 → dueMillis = now + LOAN_DAYS。
+- **与核心代码的接点**：接点：BookCopy 加 boolean renewed，borrow 时重置；LibraryService 新增 renew，与 returnCopy 共用副本查找。
 
 ### 3. 按作者/ISBN 的多维搜索与索引
 
-**Talk track（30–60 秒，照着说）：**“Search by title currently scans every copy, which is fine at interview scale. For author or ISBN search I would maintain secondary indexes: maps from author and ISBN to the set of copy ids, updated when a copy is added or removed. The copies map stays the source of truth, and indexes are derived views, so they can always be rebuilt. Availability still comes from checking borrowedBy on the actual copies.”
+**Talk track（30–60 秒，照着说）**：“Search by title currently scans every copy, which is fine at interview scale. For author or ISBN search I would maintain secondary indexes: maps from author and ISBN to the set of copy ids, updated when a copy is added or removed. The copies map stays the source of truth, and indexes are derived views, so they can always be rebuilt. Availability still comes from checking borrowedBy on the actual copies.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -293,13 +293,13 @@ List<BookCopy> searchByAuthor(String author);
 List<BookCopy> searchByIsbn(String isbn);
 ```
 
-- **核心不变量 / 并发 / 一致性：**copies 是唯一事实源，索引是派生视图；加/删副本必须同步更新索引；索引命中后仍要查真实副本状态。
-- **扩展路径（被追问时先写哪几行）：**先写 Map<String, Set<String>> byAuthor，addCopy 时同步登记，searchByAuthor 按 id 回查 copies 过滤在架。
-- **与核心代码的接点：**接点：LibraryService.addCopy 增加索引登记；availableCount 可改为走 byTitle 索引缩小扫描范围。
+- **核心不变量 / 并发 / 一致性**：copies 是唯一事实源，索引是派生视图；加/删副本必须同步更新索引；索引命中后仍要查真实副本状态。
+- **扩展路径（被追问时先写哪几行）**：先写 Map<String, Set<String>> byAuthor，addCopy 时同步登记，searchByAuthor 按 id 回查 copies 过滤在架。
+- **与核心代码的接点**：接点：LibraryService.addCopy 增加索引登记；availableCount 可改为走 byTitle 索引缩小扫描范围。
 
 ### 4. 罚款上限与停借联动
 
-**Talk track（30–60 秒，照着说）：**“Fines need two guardrails: a cap, so a lost book does not accrue infinite fines, usually capped at the replacement price, and a borrowing block, so a member with unpaid fines above a threshold cannot borrow more. The fine itself becomes a FineRecord with amount and paid flag once money is involved, because returning a number from returnCopy is not enough to run a payment flow or an audit.”
+**Talk track（30–60 秒，照着说）**：“Fines need two guardrails: a cap, so a lost book does not accrue infinite fines, usually capped at the replacement price, and a borrowing block, so a member with unpaid fines above a threshold cannot borrow more. The fine itself becomes a FineRecord with amount and paid flag once money is involved, because returning a number from returnCopy is not enough to run a payment flow or an audit.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -308,9 +308,9 @@ long unpaidFineCents(String memberId);
 void payFine(String memberId, long amountCents);
 ```
 
-- **核心不变量 / 并发 / 一致性：**罚款有上限（封顶）；未付罚款超阈值停借；罚款记录可审计（金额、原因、已付标记），不能只是一个返回值。
-- **扩展路径（被追问时先写哪几行）：**先写：returnCopy 算罚款后 Math.min(fine, cap) 并生成 FineRecord 入账；borrow 开头查 unpaidFine 超阈值则拒绝。
-- **与核心代码的接点：**接点：LibraryService 持有 List<FineRecord> 或按 member 分组；borrow 入口加停借校验，returnCopy 末尾记账。
+- **核心不变量 / 并发 / 一致性**：罚款有上限（封顶）；未付罚款超阈值停借；罚款记录可审计（金额、原因、已付标记），不能只是一个返回值。
+- **扩展路径（被追问时先写哪几行）**：先写：returnCopy 算罚款后 Math.min(fine, cap) 并生成 FineRecord 入账；borrow 开头查 unpaidFine 超阈值则拒绝。
+- **与核心代码的接点**：接点：LibraryService 持有 List<FineRecord> 或按 member 分组；borrow 入口加停借校验，returnCopy 末尾记账。
 
 ## Dry run
 

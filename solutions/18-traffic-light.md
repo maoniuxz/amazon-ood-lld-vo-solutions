@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：State / 安全不变量
 - **核心 Java 源码**：[`src/TrafficLight.java`](../src/TrafficLight.java)
 
-> **这题的灵魂：**安全不变量压倒一切：Phase 枚举统一驱动两盏灯，applyPhase 一次设定两灯，永不同时非红
+> **这题的灵魂**：安全不变量压倒一切：Phase 枚举统一驱动两盏灯，applyPhase 一次设定两灯，永不同时非红
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 黄灯几秒？切换时要不要全红缓冲？
 - 故障时怎么办？
 
-**默认假设（问不到就按这个走）：**双方向（NS/EW）；固定时长绿 5 秒黄 2 秒（演示值）；全红缓冲只讲不写；故障闪烁只讲。
+**默认假设（问不到就按这个走）**：双方向（NS/EW）；固定时长绿 5 秒黄 2 秒（演示值）；全红缓冲只讲不写；故障闪烁只讲。
 
 ## 核心 API
 
@@ -44,7 +44,7 @@ classDiagram
         YELLOW
         RED
     }
-    cssClass LightColor write
+    cssClass "LightColor" write
     %% Phase：真写
     class Phase {
         NS_GREEN
@@ -54,7 +54,7 @@ classDiagram
         next()
         activeColor()
     }
-    cssClass Phase write
+    cssClass "Phase" write
     %% SignalLight：真写
     class SignalLight {
         directionName
@@ -63,7 +63,7 @@ classDiagram
         switchTo(color, seconds)
         isRed()
     }
-    cssClass SignalLight write
+    cssClass "SignalLight" write
     %% Intersection：真写
     class Intersection {
         ns
@@ -73,23 +73,23 @@ classDiagram
         applyPhase(p)
         isSafe()
     }
-    cssClass Intersection write
+    cssClass "Intersection" write
     %% SensorLoop：只讲不写
     class SensorLoop {
         <<interface>>
         vehicleCount(direction)
     }
-    cssClass SensorLoop talk
+    cssClass "SensorLoop" talk
     %% PedestrianPhase：只讲不写
     class PedestrianPhase {
         duration
     }
-    cssClass PedestrianPhase talk
+    cssClass "PedestrianPhase" talk
     %% FailSafeMode：只讲不写
     class FailSafeMode {
         flashYellow()
     }
-    cssClass FailSafeMode talk
+    cssClass "FailSafeMode" talk
     Intersection "1" *-- "2" SignalLight : 组合，NS 与 EW 两盏灯
     SignalLight "1" --> "1" LightColor : 关联，灯当前颜色
     Intersection "1" ..> "1" SensorLoop : 依赖，读车流调时长（只讲）
@@ -231,7 +231,7 @@ public class TrafficLight {
 
 ### 1. 全红缓冲相位（换向前两边都红 1-2 秒）
 
-**Talk track（30–60 秒，照着说）：**“Real intersections insert an all-red clearance interval between conflicting greens, so vehicles already in the box can clear before cross traffic starts. In the phase machine that is just extra phases: north-south green, yellow, all-red, then east-west green, yellow, all-red. The safety invariant gets stronger, not weaker, because the new phases have both directions red by construction.”
+**Talk track（30–60 秒，照着说）**：“Real intersections insert an all-red clearance interval between conflicting greens, so vehicles already in the box can clear before cross traffic starts. In the phase machine that is just extra phases: north-south green, yellow, all-red, then east-west green, yellow, all-red. The safety invariant gets stronger, not weaker, because the new phases have both directions red by construction.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -240,13 +240,13 @@ private Phase phase = Phase.NS_GREEN; // 全红缓冲需加 NS_ALL_RED/EW_ALL_RE
 // 0=NS绿 1=NS黄 2=全红 3=EW绿 4=EW黄 5=全红
 ```
 
-- **核心不变量 / 并发 / 一致性：**任一相位至多一个方向非红；换向前必经全红缓冲；相位顺序固定循环不能跳步。
-- **扩展路径（被追问时先写哪几行）：**先写：Phase 枚举加 NS_ALL_RED/EW_ALL_RED 两个相位（1-2 秒），applyPhase 对全红相位两灯都设 RED。
-- **与核心代码的接点：**接点：Phase 枚举扩展 + applyPhase 处理全红；SignalLight 与 tick 不变，isSafe 仍成立。
+- **核心不变量 / 并发 / 一致性**：任一相位至多一个方向非红；换向前必经全红缓冲；相位顺序固定循环不能跳步。
+- **扩展路径（被追问时先写哪几行）**：先写：Phase 枚举加 NS_ALL_RED/EW_ALL_RED 两个相位（1-2 秒），applyPhase 对全红相位两灯都设 RED。
+- **与核心代码的接点**：接点：Phase 枚举扩展 + applyPhase 处理全红；SignalLight 与 tick 不变，isSafe 仍成立。
 
 ### 2. 车流量感应：地感线圈输入调绿灯时长
 
-**Talk track（30–60 秒，照着说）：**“Fixed timing wastes green on empty approaches. With inductive loop sensors counting vehicles per direction, the controller extends green while cars keep arriving, up to a maximum, and cuts it short when the approach is empty. The phase order never changes; only durations adapt. I would bound every adaptation with minimum and maximum greens so pedestrians and the cross street are never starved.”
+**Talk track（30–60 秒，照着说）**：“Fixed timing wastes green on empty approaches. With inductive loop sensors counting vehicles per direction, the controller extends green while cars keep arriving, up to a maximum, and cuts it short when the approach is empty. The phase order never changes; only durations adapt. I would bound every adaptation with minimum and maximum greens so pedestrians and the cross street are never starved.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -255,13 +255,13 @@ int vehicleCount(String direction);
 int greenSeconds(String direction); // 按车流在 [min,max] 内调整
 ```
 
-- **核心不变量 / 并发 / 一致性：**相位顺序不变只调时长；绿灯时长有上下限防饥饿；传感器故障回退固定配时。
-- **扩展路径（被追问时先写哪几行）：**先写 greenSeconds：base + vehicleCount*perCar 后 clamp 到 [10,60]；applyPhase 设绿灯时调用它替代 Phase 固定时长。
-- **与核心代码的接点：**接点：Intersection 构造注入 SensorLoop；applyPhase 里 switchTo(GREEN, greenSeconds(dir))。
+- **核心不变量 / 并发 / 一致性**：相位顺序不变只调时长；绿灯时长有上下限防饥饿；传感器故障回退固定配时。
+- **扩展路径（被追问时先写哪几行）**：先写 greenSeconds：base + vehicleCount*perCar 后 clamp 到 [10,60]；applyPhase 设绿灯时调用它替代 Phase 固定时长。
+- **与核心代码的接点**：接点：Intersection 构造注入 SensorLoop；applyPhase 里 switchTo(GREEN, greenSeconds(dir))。
 
 ### 3. 行人相位与左转相位插入相位表
 
-**Talk track（30–60 秒，照着说）：**“Pedestrian and protected left-turn movements are additional phases in the same table: a pedestrian phase holds all vehicle lights red while walk signals run, and a left-turn phase gives one direction a green arrow before through traffic. Because the phase machine owns the global order, inserting a phase is adding a row and proving the safety invariant still holds for that row, not rewiring per-light logic.”
+**Talk track（30–60 秒，照着说）**：“Pedestrian and protected left-turn movements are additional phases in the same table: a pedestrian phase holds all vehicle lights red while walk signals run, and a left-turn phase gives one direction a green arrow before through traffic. Because the phase machine owns the global order, inserting a phase is adding a row and proving the safety invariant still holds for that row, not rewiring per-light logic.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -270,13 +270,13 @@ void requestPedestrianPhase();
 // 相位表加一行：全红 + 行人绿，时长按路口宽度定
 ```
 
-- **核心不变量 / 并发 / 一致性：**行人相位期间所有车行灯红；左转相位与对向直行不冲突；新增相位后 isSafe 对每一相位仍成立。
-- **扩展路径（被追问时先写哪几行）：**先写：pedestrianRequested 标记，tick 切相位时若标记为真先插入行人相位并清标记。
-- **与核心代码的接点：**接点：Intersection 相位表加行人/左转相位；SignalLight 不变，行人灯可复用 SignalLight 建模。
+- **核心不变量 / 并发 / 一致性**：行人相位期间所有车行灯红；左转相位与对向直行不冲突；新增相位后 isSafe 对每一相位仍成立。
+- **扩展路径（被追问时先写哪几行）**：先写：pedestrianRequested 标记，tick 切相位时若标记为真先插入行人相位并清标记。
+- **与核心代码的接点**：接点：Intersection 相位表加行人/左转相位；SignalLight 不变，行人灯可复用 SignalLight 建模。
 
 ### 4. 故障降级：全路口黄闪 + 告警
 
-**Talk track（30–60 秒，照着说）：**“When anything faults, a sensor dies, a lamp fails, or the controller restarts, the safe default is flashing yellow in all directions, treating the intersection as a four-way stop, plus an alert to maintenance. Power recovery also starts from all-red or flashing yellow, never directly into a green, until the phase machine is confirmed reset. Every abnormal path converges on the safest state; that sentence is the design.”
+**Talk track（30–60 秒，照着说）**：“When anything faults, a sensor dies, a lamp fails, or the controller restarts, the safe default is flashing yellow in all directions, treating the intersection as a four-way stop, plus an alert to maintenance. Power recovery also starts from all-red or flashing yellow, never directly into a green, until the phase machine is confirmed reset. Every abnormal path converges on the safest state; that sentence is the design.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -285,9 +285,9 @@ void enterFailSafe();
 // 两灯黄闪 + 告警；恢复后从全红相位重启
 ```
 
-- **核心不变量 / 并发 / 一致性：**任何异常路径都回到最安全状态（黄闪/全红）；恢复不直接给绿；故障必告警留痕。
-- **扩展路径（被追问时先写哪几行）：**先写 enterFailSafe：ns/ew 切 YELLOW 并设 flashing 标记、发告警；tick 开头若 failSafe 只闪烁不推进相位。
-- **与核心代码的接点：**接点：Intersection.tick 异常分支调 enterFailSafe；SignalLight 加 flashing 标记。
+- **核心不变量 / 并发 / 一致性**：任何异常路径都回到最安全状态（黄闪/全红）；恢复不直接给绿；故障必告警留痕。
+- **扩展路径（被追问时先写哪几行）**：先写 enterFailSafe：ns/ew 切 YELLOW 并设 flashing 标记、发告警；tick 开头若 failSafe 只闪烁不推进相位。
+- **与核心代码的接点**：接点：Intersection.tick 异常分支调 enterFailSafe；SignalLight 加 flashing 标记。
 
 ## Dry run
 

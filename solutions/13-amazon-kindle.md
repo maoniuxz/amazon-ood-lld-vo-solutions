@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：状态分离
 - **核心 Java 源码**：[`src/Kindle.java`](../src/Kindle.java)
 
-> **这题的灵魂：**书（目录数据）和阅读进度（用户数据）必须分离：User 持有 Library，进度是 (user, book) 二维的
+> **这题的灵魂**：书（目录数据）和阅读进度（用户数据）必须分离：User 持有 Library，进度是 (user, book) 二维的
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 书签、笔记、划线要不要？
 - 一本书能不能多设备同时读？
 
-**默认假设（问不到就按这个走）：**格式只用枚举标记不解析；进度按页；只写书签；多设备同步只讲不写。
+**默认假设（问不到就按这个走）**：格式只用枚举标记不解析；进度按页；只写书签；多设备同步只讲不写。
 
 ## 核心 API
 
@@ -47,7 +47,7 @@ classDiagram
         MOBI
         PDF
     }
-    cssClass BookFormat write
+    cssClass "BookFormat" write
     %% Book：真写
     class Book {
         id
@@ -55,20 +55,20 @@ classDiagram
         format
         totalPages
     }
-    cssClass Book write
+    cssClass "Book" write
     %% User：真写
     class User {
         id
         name
     }
-    cssClass User write
+    cssClass "User" write
     %% Library：真写
     class Library {
         owner
         progressByBook
         progressOf(bookId)
     }
-    cssClass Library write
+    cssClass "Library" write
     %% ReadingProgress：真写
     class ReadingProgress {
         currentPage
@@ -77,7 +77,7 @@ classDiagram
         percent(totalPages)
         isFinished(totalPages)
     }
-    cssClass ReadingProgress write
+    cssClass "ReadingProgress" write
     %% KindleService：真写
     class KindleService {
         catalog
@@ -85,27 +85,27 @@ classDiagram
         download(user, bookId)
         nextPage(user, bookId)
     }
-    cssClass KindleService write
+    cssClass "KindleService" write
     %% FormatParser：只讲不写
     class FormatParser {
         <<interface>>
         pageCount()
         render(page)
     }
-    cssClass FormatParser talk
+    cssClass "FormatParser" talk
     %% SyncService：只讲不写
     class SyncService {
         push()
         pull()
         merge()
     }
-    cssClass SyncService talk
+    cssClass "SyncService" talk
     %% NoteStore：只讲不写
     class NoteStore {
         addNote()
         listNotes()
     }
-    cssClass NoteStore talk
+    cssClass "NoteStore" talk
     KindleService "1" *-- "1..*" Book : 组合，书目目录
     Book "1" --> "1" BookFormat : 关联，书的格式
     KindleService "1" ..> "1" SyncService : 依赖，打开/退出时同步进度（只讲）
@@ -288,7 +288,7 @@ public class Kindle {
 
 ### 1. 多设备进度同步（最后写入者赢 / 按时间戳合并）
 
-**Talk track（30–60 秒，照着说）：**“Each device keeps reading progress locally and syncs when online. Every progress record carries an updated-at timestamp and a device id; on sync, the server keeps the newest record per user and book, which is last-writer-wins. Bookmarks merge as a union so neither device loses them. The failure mode to avoid is a stale device coming back online and overwriting newer progress, which the timestamp comparison prevents.”
+**Talk track（30–60 秒，照着说）**：“Each device keeps reading progress locally and syncs when online. Every progress record carries an updated-at timestamp and a device id; on sync, the server keeps the newest record per user and book, which is last-writer-wins. Bookmarks merge as a union so neither device loses them. The failure mode to avoid is a stale device coming back online and overwriting newer progress, which the timestamp comparison prevents.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -297,13 +297,13 @@ void push(String userId, String bookId, ReadingProgress p, long updatedAt);
 ReadingProgress pull(String userId, String bookId);
 ```
 
-- **核心不变量 / 并发 / 一致性：**进度按 (user,book) 合并、时间戳新者赢；书签取并集不丢；旧设备上线不能覆盖新进度。
-- **扩展路径（被追问时先写哪几行）：**先写：ReadingProgress 加 updatedAt 字段，push 时与服务端现值比时间戳，大者覆盖 currentPage、bookmarks addAll 取并集。
-- **与核心代码的接点：**接点：KindleService.nextPage/addBookmark 更新 updatedAt；打开/退出阅读时调 SyncService.push/pull。
+- **核心不变量 / 并发 / 一致性**：进度按 (user,book) 合并、时间戳新者赢；书签取并集不丢；旧设备上线不能覆盖新进度。
+- **扩展路径（被追问时先写哪几行）**：先写：ReadingProgress 加 updatedAt 字段，push 时与服务端现值比时间戳，大者覆盖 currentPage、bookmarks addAll 取并集。
+- **与核心代码的接点**：接点：KindleService.nextPage/addBookmark 更新 updatedAt；打开/退出阅读时调 SyncService.push/pull。
 
 ### 2. 真实格式解析用 Factory 造 Parser，接口统一翻页
 
-**Talk track（30–60 秒，照着说）：**“EPUB, MOBI, and PDF parse completely differently, but the reading flow only needs page count and render-this-page. So I define a FormatParser interface with those two operations, one implementation per format, and a factory that picks by the book's format enum. Adding AZW3 later is one new parser plus one factory branch; KindleService and progress logic never change. The parser is also where reflowable formats convert locations to pages.”
+**Talk track（30–60 秒，照着说）**：“EPUB, MOBI, and PDF parse completely differently, but the reading flow only needs page count and render-this-page. So I define a FormatParser interface with those two operations, one implementation per format, and a factory that picks by the book's format enum. Adding AZW3 later is one new parser plus one factory branch; KindleService and progress logic never change. The parser is also where reflowable formats convert locations to pages.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -312,13 +312,13 @@ interface FormatParser { int pageCount(Book b); String render(Book b, int page);
 FormatParser parserFor(BookFormat format);
 ```
 
-- **核心不变量 / 并发 / 一致性：**阅读流程只依赖 FormatParser 接口；格式差异封在实现内；新格式只加实现+工厂分支，不改服务层。
-- **扩展路径（被追问时先写哪几行）：**先写 FormatParser 接口 + parserFor 的 switch 骨架（EPUB/MOBI/PDF 各返回对应实现），实现类先抛 UnsupportedOperationException 占位说明。
-- **与核心代码的接点：**接点：KindleService.download 时按 book.format 取 parser 算 totalPages；nextPage 渲染时经 parser.render。
+- **核心不变量 / 并发 / 一致性**：阅读流程只依赖 FormatParser 接口；格式差异封在实现内；新格式只加实现+工厂分支，不改服务层。
+- **扩展路径（被追问时先写哪几行）**：先写 FormatParser 接口 + parserFor 的 switch 骨架（EPUB/MOBI/PDF 各返回对应实现），实现类先抛 UnsupportedOperationException 占位说明。
+- **与核心代码的接点**：接点：KindleService.download 时按 book.format 取 parser 算 totalPages；nextPage 渲染时经 parser.render。
 
 ### 3. 笔记/划线/查词典
 
-**Talk track（30–60 秒，照着说）：**“Notes and highlights belong to the user-data layer, same as progress: keyed by user and book, anchored to a location in the text rather than a page number, because reflow changes pagination. Each note stores the anchor, the highlighted text snapshot, and the comment, so it still displays even if the book is re-rendered. Dictionary lookup is a read-only service call on the selected word and does not touch reading state at all.”
+**Talk track（30–60 秒，照着说）**：“Notes and highlights belong to the user-data layer, same as progress: keyed by user and book, anchored to a location in the text rather than a page number, because reflow changes pagination. Each note stores the anchor, the highlighted text snapshot, and the comment, so it still displays even if the book is re-rendered. Dictionary lookup is a read-only service call on the selected word and does not touch reading state at all.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -328,13 +328,13 @@ List<Note> listNotes(String userId, String bookId);
 String define(String word);
 ```
 
-- **核心不变量 / 并发 / 一致性：**笔记锚点用 location/百分比不用页码；笔记与进度同属 (user,book) 数据、互不覆盖；查词是只读旁路。
-- **扩展路径（被追问时先写哪几行）：**先写 Note 类（location/text/createdAt）+ NoteStore 的 Map<user, Map<book, List<Note>>> 与 addNote/listNotes。
-- **与核心代码的接点：**接点：与 ReadingProgress 并列存放在用户书库层；KindleService 新增 addNote 委托 NoteStore。
+- **核心不变量 / 并发 / 一致性**：笔记锚点用 location/百分比不用页码；笔记与进度同属 (user,book) 数据、互不覆盖；查词是只读旁路。
+- **扩展路径（被追问时先写哪几行）**：先写 Note 类（location/text/createdAt）+ NoteStore 的 Map<user, Map<book, List<Note>>> 与 addNote/listNotes。
+- **与核心代码的接点**：接点：与 ReadingProgress 并列存放在用户书库层；KindleService 新增 addNote 委托 NoteStore。
 
 ### 4. 离线下载与 DRM 只提一句
 
-**Talk track（30–60 秒，照着说）：**“Offline reading means the book file and progress live on device, with sync reconciling later, which the timestamp merge already handles. DRM is a licensing layer: the downloaded file is encrypted and the device holds a license key tied to the purchasing account, checked at open time. I would name both, state where they attach, and move on, because neither changes the core modeling of catalog versus per-user progress.”
+**Talk track（30–60 秒，照着说）**：“Offline reading means the book file and progress live on device, with sync reconciling later, which the timestamp merge already handles. DRM is a licensing layer: the downloaded file is encrypted and the device holds a license key tied to the purchasing account, checked at open time. I would name both, state where they attach, and move on, because neither changes the core modeling of catalog versus per-user progress.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -343,9 +343,9 @@ void downloadOffline(String userId, String bookId);
 boolean checkLicense(String userId, String bookId);
 ```
 
-- **核心不变量 / 并发 / 一致性：**离线进度靠时间戳合并、不能丢；DRM 校验在打开书时、与阅读进度解耦；未授权设备不能打开已购书。
-- **扩展路径（被追问时先写哪几行）：**先写 checkLicense 骨架：查 libraryOf(user).progressOf(bookId) 是否存在（已购）→ 返回布尔；downloadOffline 复用 download 并标记本地缓存。
-- **与核心代码的接点：**接点：KindleService.download 前加 checkLicense；离线标记加在 ReadingProgress 或设备本地存储层。
+- **核心不变量 / 并发 / 一致性**：离线进度靠时间戳合并、不能丢；DRM 校验在打开书时、与阅读进度解耦；未授权设备不能打开已购书。
+- **扩展路径（被追问时先写哪几行）**：先写 checkLicense 骨架：查 libraryOf(user).progressOf(bookId) 是否存在（已购）→ 返回布尔；downloadOffline 复用 download 并标记本地缓存。
+- **与核心代码的接点**：接点：KindleService.download 前加 checkLicense；离线标记加在 ReadingProgress 或设备本地存储层。
 
 ## Dry run
 

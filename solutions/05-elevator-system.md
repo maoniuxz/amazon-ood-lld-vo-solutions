@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：状态机 / 调度
 - **核心 Java 源码**：[`src/Elevator.java`](../src/Elevator.java)
 
-> **这题的灵魂：**SCAN 思想：同方向顺路接人，走完当前方向再换向；Request 携带起终点与方向，costTo 用它估代价选梯
+> **这题的灵魂**：SCAN 思想：同方向顺路接人，走完当前方向再换向；Request 携带起终点与方向，costTo 用它估代价选梯
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 调度目标是等时最短还是能耗最低？
 - 要不要处理超载/故障？
 
-**默认假设（问不到就按这个走）：**多梯多层；外呼内选统一成 Request（起终点）；等时优先；超载只讲不写。
+**默认假设（问不到就按这个走）**：多梯多层；外呼内选统一成 Request（起终点）；等时优先；超载只讲不写。
 
 ## 核心 API
 
@@ -45,14 +45,14 @@ classDiagram
         DOWN
         IDLE
     }
-    cssClass Direction write
+    cssClass "Direction" write
     %% Request：真写
     class Request {
         fromFloor
         toFloor
         direction()
     }
-    cssClass Request write
+    cssClass "Request" write
     %% ElevatorCar：真写
     class ElevatorCar {
         floor
@@ -64,30 +64,30 @@ classDiagram
         step()
         costTo(req)
     }
-    cssClass ElevatorCar write
+    cssClass "ElevatorCar" write
     %% ElevatorController：真写
     class ElevatorController {
         hallCall(req)
         stepAll()
     }
-    cssClass ElevatorController write
+    cssClass "ElevatorController" write
     %% HallPanel：只讲不写
     class HallPanel {
         pressUp()
         pressDown()
     }
-    cssClass HallPanel talk
+    cssClass "HallPanel" talk
     %% CarPanel：只讲不写
     class CarPanel {
         pressFloor(n)
     }
-    cssClass CarPanel talk
+    cssClass "CarPanel" talk
     %% LoadSensor：只讲不写
     class LoadSensor {
         <<interface>>
         isOverloaded()
     }
-    cssClass LoadSensor talk
+    cssClass "LoadSensor" talk
     ElevatorController "1" *-- "1..*" ElevatorCar : 组合，持全部电梯
     ElevatorCar "1" --> "1" Direction : 关联，当前运行方向
     HallPanel "1" ..> "1" ElevatorController : 依赖，外呼事件触发派单（只讲）
@@ -266,7 +266,7 @@ public class Elevator {
 
 ### 1. 真实的按钮事件模型（外呼方向键、内选楼层键）
 
-**Talk track（30–60 秒，照着说）：**“In a real building there are two kinds of requests. A hall call carries a direction, up or down, because the passenger wants to travel that way, while a car call is just a destination floor. I would model them as separate events: hall panels send floor plus direction to the controller, car panels add a stop directly to their own car. Keeping the direction is what lets dispatch avoid sending a car that will pass the floor going the wrong way.”
+**Talk track（30–60 秒，照着说）**：“In a real building there are two kinds of requests. A hall call carries a direction, up or down, because the passenger wants to travel that way, while a car call is just a destination floor. I would model them as separate events: hall panels send floor plus direction to the controller, car panels add a stop directly to their own car. Keeping the direction is what lets dispatch avoid sending a car that will pass the floor going the wrong way.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -275,13 +275,13 @@ void hallCall(Request req); // 外呼方向由 req.direction() 给出
 void carCall(int carId, int floor);
 ```
 
-- **核心不变量 / 并发 / 一致性：**外呼带方向、内选只有目标层；同层上/下两个外呼是两个独立请求，不能合并；请求被服务后才清除对应方向灯。
-- **扩展路径（被追问时先写哪几行）：**先写 HallPanel.pressUp/pressDown 转发 controller.hallCall(floor, dir)，CarPanel.pressFloor 转发 car.addRequest(new Request(floor, floor))。
-- **与核心代码的接点：**接点：本版 hallCall 已收 Request 对象；真实系统再拆 HallRequest/CarRequest 两个子类。
+- **核心不变量 / 并发 / 一致性**：外呼带方向、内选只有目标层；同层上/下两个外呼是两个独立请求，不能合并；请求被服务后才清除对应方向灯。
+- **扩展路径（被追问时先写哪几行）**：先写 HallPanel.pressUp/pressDown 转发 controller.hallCall(floor, dir)，CarPanel.pressFloor 转发 car.addRequest(new Request(floor, floor))。
+- **与核心代码的接点**：接点：本版 hallCall 已收 Request 对象；真实系统再拆 HallRequest/CarRequest 两个子类。
 
 ### 2. 高峰模式（早高峰全梯上行待命）
 
-**Talk track（30–60 秒，照着说）：**“Peak mode is a dispatch policy change, not a car change. In morning up-peak, most traffic starts at the lobby, so idle cars return to the lobby and wait there instead of staying where they finished. I would implement it as a strategy on the controller: when a car becomes idle, the policy decides its parking floor. The SCAN logic inside each car stays exactly the same.”
+**Talk track（30–60 秒，照着说）**：“Peak mode is a dispatch policy change, not a car change. In morning up-peak, most traffic starts at the lobby, so idle cars return to the lobby and wait there instead of staying where they finished. I would implement it as a strategy on the controller: when a car becomes idle, the policy decides its parking floor. The SCAN logic inside each car stays exactly the same.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -290,13 +290,13 @@ interface ParkingPolicy { int parkFloor(ElevatorCar car); }
 void setPeakMode(boolean morningUpPeak);
 ```
 
-- **核心不变量 / 并发 / 一致性：**高峰模式只影响空闲梯停靠位置，不影响已分配请求；切换模式不能丢请求；至少留一梯服务非大厅楼层防饥饿。
-- **扩展路径（被追问时先写哪几行）：**先写 ParkingPolicy 接口 + LobbyParking 实现，controller 在 car 变 IDLE 时调 car.addRequest(new Request(car.floor, policy.parkFloor(car)))。
-- **与核心代码的接点：**接点：ElevatorController.stepAll 后检查空闲梯并派停靠层；ElevatorCar 本身不动。
+- **核心不变量 / 并发 / 一致性**：高峰模式只影响空闲梯停靠位置，不影响已分配请求；切换模式不能丢请求；至少留一梯服务非大厅楼层防饥饿。
+- **扩展路径（被追问时先写哪几行）**：先写 ParkingPolicy 接口 + LobbyParking 实现，controller 在 car 变 IDLE 时调 car.addRequest(new Request(car.floor, policy.parkFloor(car)))。
+- **与核心代码的接点**：接点：ElevatorController.stepAll 后检查空闲梯并派停靠层；ElevatorCar 本身不动。
 
 ### 3. 超载跳过、故障梯摘除与请求转移
 
-**Talk track（30–60 秒，照着说）：**“Safety comes first: if the load sensor says overloaded, the car skips hall pickups and only serves destinations of passengers already inside. If a car faults, the controller removes it from dispatch and reassigns its pending hall calls to other cars, while passengers inside get taken to the nearest floor and released. The key invariant is that no accepted request is ever silently dropped; it is either served or visibly transferred.”
+**Talk track（30–60 秒，照着说）**：“Safety comes first: if the load sensor says overloaded, the car skips hall pickups and only serves destinations of passengers already inside. If a car faults, the controller removes it from dispatch and reassigns its pending hall calls to other cars, while passengers inside get taken to the nearest floor and released. The key invariant is that no accepted request is ever silently dropped; it is either served or visibly transferred.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -305,13 +305,13 @@ boolean isOverloaded();
 void markOutOfService(int carId);
 ```
 
-- **核心不变量 / 并发 / 一致性：**超载不接外呼但送达车内乘客；故障梯的未服务外呼必须转移、不能丢；故障梯不再接受新派单。
-- **扩展路径（被追问时先写哪几行）：**先写 markOutOfService：从 cars 列表摘除 → 把其 upStops/downStops 逐个 hallCall 重新派单；step 前查 isOverloaded 跳过外呼层。
-- **与核心代码的接点：**接点：ElevatorController 持有故障标记并在 hallCall 选梯时跳过；ElevatorCar.step 停靠前查 LoadSensor。
+- **核心不变量 / 并发 / 一致性**：超载不接外呼但送达车内乘客；故障梯的未服务外呼必须转移、不能丢；故障梯不再接受新派单。
+- **扩展路径（被追问时先写哪几行）**：先写 markOutOfService：从 cars 列表摘除 → 把其 upStops/downStops 逐个 hallCall 重新派单；step 前查 isOverloaded 跳过外呼层。
+- **与核心代码的接点**：接点：ElevatorController 持有故障标记并在 hallCall 选梯时跳过；ElevatorCar.step 停靠前查 LoadSensor。
 
 ### 4. 用事件驱动/真实时钟替代 step() 步进
 
-**Talk track（30–60 秒，照着说）：**“Step is a test harness, not the real design. In production each car runs on events and timers: a motor timer moves it floor by floor, arrival events trigger door logic, and button presses enqueue requests. What does not change is the decision logic: which stop is next, when to reverse, which car gets a hall call. I deliberately separated that logic from the driving mechanism so it is testable without real time.”
+**Talk track（30–60 秒，照着说）**：“Step is a test harness, not the real design. In production each car runs on events and timers: a motor timer moves it floor by floor, arrival events trigger door logic, and button presses enqueue requests. What does not change is the decision logic: which stop is next, when to reverse, which car gets a hall call. I deliberately separated that logic from the driving mechanism so it is testable without real time.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -320,9 +320,9 @@ void onFloorArrived(int carId, int floor);
 void onTimerTick(int carId);
 ```
 
-- **核心不变量 / 并发 / 一致性：**调度决策（选梯/换向/下一停靠）与驱动方式解耦；事件处理串行化到每梯一个队列，防并发改请求集；定时器只是触发 step 的一种方式。
-- **扩展路径（被追问时先写哪几行）：**先写：ScheduledExecutorService 每秒调 controller.stepAll() 即等价真实时钟；再把 step 拆成 onFloorArrived 事件回调。
-- **与核心代码的接点：**接点：替换 main 里的手动 stepAll 循环；ElevatorCar.step/addRequest 逻辑原样保留。
+- **核心不变量 / 并发 / 一致性**：调度决策（选梯/换向/下一停靠）与驱动方式解耦；事件处理串行化到每梯一个队列，防并发改请求集；定时器只是触发 step 的一种方式。
+- **扩展路径（被追问时先写哪几行）**：先写：ScheduledExecutorService 每秒调 controller.stepAll() 即等价真实时钟；再把 step 拆成 onFloorArrived 事件回调。
+- **与核心代码的接点**：接点：替换 main 里的手动 stepAll 循环；ElevatorCar.step/addRequest 逻辑原样保留。
 
 ## Dry run
 

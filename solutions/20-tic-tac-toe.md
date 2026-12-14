@@ -4,7 +4,7 @@
 - **Pattern / 关键词**：规则建模
 - **核心 Java 源码**：[`src/TicTacToe.java`](../src/TicTacToe.java)
 
-> **这题的灵魂：**判胜只查经过落子点的四条线，O(n) 不要全盘扫；Player 是实体，isValidMove 先校验再落子判胜
+> **这题的灵魂**：判胜只查经过落子点的四条线，O(n) 不要全盘扫；Player 是实体，isValidMove 先校验再落子判胜
 
 ## 澄清问题
 
@@ -13,7 +13,7 @@
 - 连成几子算赢（五子棋式）？
 - 要不要悔棋/计分？
 
-**默认假设（问不到就按这个走）：**N×N 通用、连满 N 子赢；双人；AI 只讲不写（minimax 一句话）。
+**默认假设（问不到就按这个走）**：N×N 通用、连满 N 子赢；双人；AI 只讲不写（minimax 一句话）。
 
 ## 核心 API
 
@@ -44,13 +44,13 @@ classDiagram
         O
         EMPTY
     }
-    cssClass Mark write
+    cssClass "Mark" write
     %% Player：真写
     class Player {
         name
         mark
     }
-    cssClass Player write
+    cssClass "Player" write
     %% Board：真写
     class Board {
         n
@@ -58,7 +58,7 @@ classDiagram
         isInside(r, c)
         isEmpty(r, c)
     }
-    cssClass Board write
+    cssClass "Board" write
     %% TicTacToeGame：真写
     class TicTacToeGame {
         board
@@ -68,18 +68,18 @@ classDiagram
         isValidMove(r, c)
         hasWon(r, c)
     }
-    cssClass TicTacToeGame write
+    cssClass "TicTacToeGame" write
     %% AiPlayer：只讲不写
     class AiPlayer {
         bestMove(board)
     }
-    cssClass AiPlayer talk
+    cssClass "AiPlayer" talk
     %% MoveHistory：只讲不写
     class MoveHistory {
         push()
         pop()
     }
-    cssClass MoveHistory talk
+    cssClass "MoveHistory" talk
     TicTacToeGame "1" *-- "1" Board : 组合，持棋盘
     Board "1" --> "1" Mark : 关联，每格一个标记
     AiPlayer "1" ..> "1" TicTacToeGame : 依赖，读棋盘算最佳落子（只讲）
@@ -251,7 +251,7 @@ public class TicTacToe {
 
 ### 1. 人机 AI：minimax + alpha-beta 剪枝，3×3 可全搜
 
-**Talk track（30–60 秒，照着说）：**“Tic-tac-toe's state space is tiny, so minimax over all continuations is trivially fast, and alpha-beta pruning is almost unnecessary but worth naming. The AI evaluates terminal positions, win, loss, draw, and picks the move maximizing its outcome assuming optimal defense. For larger boards like Gomoku, full search explodes, so you cap depth and add a heuristic evaluation of lines; the search skeleton stays the same.”
+**Talk track（30–60 秒，照着说）**：“Tic-tac-toe's state space is tiny, so minimax over all continuations is trivially fast, and alpha-beta pruning is almost unnecessary but worth naming. The AI evaluates terminal positions, win, loss, draw, and picks the move maximizing its outcome assuming optimal defense. For larger boards like Gomoku, full search explodes, so you cap depth and add a heuristic evaluation of lines; the search skeleton stays the same.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -260,13 +260,13 @@ int[] bestMove(Board board, Mark aiMark);
 int minimax(Board board, Mark turn, int alpha, int beta);
 ```
 
-- **核心不变量 / 并发 / 一致性：**AI 只在合法空格落子；评估函数胜>和>负严格有序；搜索不改变真实棋盘（试落子要回滚）。
-- **扩展路径（被追问时先写哪几行）：**先写 bestMove 遍历空格试落子调 minimax 取最优；minimax 终局返回 +1/0/-1，轮流 max/min。
-- **与核心代码的接点：**接点：AiPlayer 读 TicTacToeGame 的 board 算落子，再调 game.move(r,c) 落子；游戏规则不感知 AI。
+- **核心不变量 / 并发 / 一致性**：AI 只在合法空格落子；评估函数胜>和>负严格有序；搜索不改变真实棋盘（试落子要回滚）。
+- **扩展路径（被追问时先写哪几行）**：先写 bestMove 遍历空格试落子调 minimax 取最优；minimax 终局返回 +1/0/-1，轮流 max/min。
+- **与核心代码的接点**：接点：AiPlayer 读 TicTacToeGame 的 board 算落子，再调 game.move(r,c) 落子；游戏规则不感知 AI。
 
 ### 2. N×N 且 K 子连珠：hasWon 改为沿四方向各数连续子
 
-**Talk track（30–60 秒，照着说）：**“Generalizing to N by N with K in a row changes only win detection: from the last move, count consecutive same marks in four directions, horizontal, vertical, and both diagonals, counting both ways along each axis. If any axis reaches K, that player wins. Checking only lines through the last move keeps it O(K) instead of scanning the board, and the move and turn logic are untouched.”
+**Talk track（30–60 秒，照着说）**：“Generalizing to N by N with K in a row changes only win detection: from the last move, count consecutive same marks in four directions, horizontal, vertical, and both diagonals, counting both ways along each axis. If any axis reaches K, that player wins. Checking only lines through the last move keeps it O(K) instead of scanning the board, and the move and turn logic are untouched.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -275,13 +275,13 @@ boolean hasWonK(int r, int c, int k);
 int countDir(int r, int c, int dr, int dc, Mark m);
 ```
 
-- **核心不变量 / 并发 / 一致性：**胜负只可能由刚落子产生，只查过该子的四轴；双向计数含落子本身；越界即停不报错。
-- **扩展路径（被追问时先写哪几行）：**先写 countDir 沿方向数连续同色，hasWonK 对四轴做 1+正向+反向>=k 判断。
-- **与核心代码的接点：**接点：替换 TicTacToeGame.hasWon 内部实现，move 调用点与 Board 不变。
+- **核心不变量 / 并发 / 一致性**：胜负只可能由刚落子产生，只查过该子的四轴；双向计数含落子本身；越界即停不报错。
+- **扩展路径（被追问时先写哪几行）**：先写 countDir 沿方向数连续同色，hasWonK 对四轴做 1+正向+反向>=k 判断。
+- **与核心代码的接点**：接点：替换 TicTacToeGame.hasWon 内部实现，move 调用点与 Board 不变。
 
 ### 3. 悔棋：存 move 历史栈
 
-**Talk track（30–60 秒，照着说）：**“Undo is a history stack: every successful move pushes its coordinates and mark, and undo pops the last entry, clears the cell, and flips the turn back. If a winner was already declared, undo must also clear the winner and reopen the game. It is the same command-history idea as chess notation, minus captured pieces, which makes it a clean thirty-second extension to describe.”
+**Talk track（30–60 秒，照着说）**：“Undo is a history stack: every successful move pushes its coordinates and mark, and undo pops the last entry, clears the cell, and flips the turn back. If a winner was already declared, undo must also clear the winner and reopen the game. It is the same command-history idea as chess notation, minus captured pieces, which makes it a clean thirty-second extension to describe.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -290,13 +290,13 @@ void undo();
 // Deque<int[]> history 存 {r, c}，move 成功时 push
 ```
 
-- **核心不变量 / 并发 / 一致性：**历史栈与棋盘落子一一对应；悔棋后轮次与落子数同步回退；已判胜后悔棋要清 winner 重开对局。
-- **扩展路径（被追问时先写哪几行）：**先写 Deque<int[]> history，move 成功 push，undo 弹栈清 grid[r][c]=EMPTY、moves--、turn 翻回、winner=EMPTY。
-- **与核心代码的接点：**接点：TicTacToeGame.move 落子段加 push；新增 undo 与 move 对称。
+- **核心不变量 / 并发 / 一致性**：历史栈与棋盘落子一一对应；悔棋后轮次与落子数同步回退；已判胜后悔棋要清 winner 重开对局。
+- **扩展路径（被追问时先写哪几行）**：先写 Deque<int[]> history，move 成功 push，undo 弹栈清 grid[r][c]=EMPTY、moves--、turn 翻回、winner=EMPTY。
+- **与核心代码的接点**：接点：TicTacToeGame.move 落子段加 push；新增 undo 与 move 对称。
 
 ### 4. 联网对战的状态同步只提一句
 
-**Talk track（30–60 秒，照着说）：**“Online play makes the server authoritative: clients send move intents, the server validates turn and legality with exactly this game logic, applies the move, and broadcasts the new state. Clients never decide wins locally. Reconnection means sending the current board snapshot. I would name server authority and move validation, and stop there, because the networking layer does not change the game model.”
+**Talk track（30–60 秒，照着说）**：“Online play makes the server authoritative: clients send move intents, the server validates turn and legality with exactly this game logic, applies the move, and broadcasts the new state. Clients never decide wins locally. Reconnection means sending the current board snapshot. I would name server authority and move validation, and stop there, because the networking layer does not change the game model.”
 
 关键签名（被要求写，先落这几行）：
 
@@ -305,9 +305,9 @@ boolean submitMove(String gameId, String playerId, int r, int c);
 Board snapshot(String gameId);
 ```
 
-- **核心不变量 / 并发 / 一致性：**服务器是唯一事实源，客户端只发意图；落子校验（轮次/空格）全在服务器；重连靠快照恢复。
-- **扩展路径（被追问时先写哪几行）：**先写 submitMove：查对局与 playerId 对应 Mark → 调 game.move(r,c) → 成功广播 snapshot。
-- **与核心代码的接点：**接点：TicTacToeGame 作为服务器端对局对象被持有；move/hasWon 逻辑原样复用。
+- **核心不变量 / 并发 / 一致性**：服务器是唯一事实源，客户端只发意图；落子校验（轮次/空格）全在服务器；重连靠快照恢复。
+- **扩展路径（被追问时先写哪几行）**：先写 submitMove：查对局与 playerId 对应 Mark → 调 game.move(r,c) → 成功广播 snapshot。
+- **与核心代码的接点**：接点：TicTacToeGame 作为服务器端对局对象被持有；move/hasWon 逻辑原样复用。
 
 ## Dry run
 
